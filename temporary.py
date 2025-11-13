@@ -6,6 +6,261 @@ from pyscf.fci.direct_spin1 import trans_rdm1s
 #import prism_beta.dkh as somf
 
 
+def RDM_so(method):
+    print("\n \n \n Prisim_beta")
+    print("Consider spin-orbit coupling effect...")
+    ref_wfn =method.ref_wfn  
+    ncas = method.ncas 
+    ref_nelecas = method.ref_nelecas 
+    ref_wfn_spin_mult = method.ref_wfn_spin_mult
+    S =  [round((spin_mult-1)/2,2) for spin_mult in ref_wfn_spin_mult]     
+    nstate = len(ref_wfn)
+
+
+    ##test by using CASSCF######
+    #print("This is SOC-CASSCF")
+    #method.evec_qdnevpt2 = np.diag(np.ones(len(ref_wfn)))
+    #method.en_qdnevpt2 = method.e_ref_cas 
+    ##test by using CASSCF######
+
+    evec = method.evec
+    en = method.en
+
+    #Get target state psi (wfn)
+    wfn = np.einsum('ij,iab->jab',evec,ref_wfn)
+    
+    #Get ms 
+    ms = []
+    for I in range(nstate):
+        sz = method.interface.apply_S_z(wfn[I],ncas,ref_nelecas[I])
+        ms.append(np.dot(wfn[I].ravel(), sz.ravel()))
+
+    ms = [round(elem,2) for elem in ms]
+
+    # Generate all ms states:
+    print("Generate all ms states...")
+    e_cas_roots_spinstate = []
+    wfn_spinstate = []
+    ms_spinstate = []
+    nele_spinstate = []
+    E_spinstate = []
+
+    for root in range(nstate):
+        n_plus = int(S[root] - ms[root])
+        n_minus =  int(ms[root] + S[root])
+        wfn_S = []
+        ms_S = []
+        nele_S = []
+        E_S = []
+
+        wfn_S.append(wfn[root])
+        ms_S.append(ms[root])
+        nele_S.append(ref_nelecas[root])
+        E_S.append(en[root])
+
+        spin_wf_plus = wfn[root]
+        spin_wf_minus = wfn[root]
+        spin_nelec_plus = ref_nelecas[root]
+        spin_nelec_minus = ref_nelecas[root]
+
+        #Operate plus
+        for I in range(n_plus):
+            # Apply spin operators for finding ms values
+            sz_plus = method.interface.apply_S_z(spin_wf_plus, ncas, spin_nelec_plus)
+            msz_plus = np.dot(spin_wf_plus.ravel(), sz_plus.ravel())
+            # Apply Raising operator:
+            spin_wf_plus, spin_nelec_plus = method.interface.apply_S_plus(spin_wf_plus, ncas, spin_nelec_plus)
+            # Normalize the wfn
+            spin_wf_plus = spin_wf_plus/(np.sqrt(S[root]*(S[root]+1) - msz_plus*(msz_plus + 1)))
+            # Add spin states to list
+            wfn_S.append(spin_wf_plus)
+            ms_S.append(msz_plus+1)
+            E_S.append(en[root])
+            nele_S.append(spin_nelec_plus)
+
+        #Operate minus
+        for I in range(n_minus):
+            # Apply spin operators for finding ms values
+            sz_minus = method.interface.apply_S_z(spin_wf_minus, ncas, spin_nelec_minus)
+            msz_minus = np.dot(spin_wf_minus.ravel(), sz_minus.ravel()) 
+            # Apply lowering operator:
+            spin_wf_minus, spin_nelec_minus = method.interface.apply_S_minus(spin_wf_minus, ncas, spin_nelec_minus)
+            # Normalize the wfn
+            spin_wf_minus = spin_wf_minus/(np.sqrt(S[root]*(S[root]+1) - msz_minus*(msz_minus - 1)))
+            # Add spin states to list
+            wfn_S.append(spin_wf_minus)
+            ms_S.append(msz_minus-1)
+            E_S.append(en[root])
+            nele_S.append(spin_nelec_minus)
+
+        ms_S, nele_S,wfn_S,E_S = zip(*sorted(zip(ms_S, nele_S,wfn_S,E_S), reverse=True))
+        ms_S= [round(elem,2) for elem in ms_S]
+        
+        #saving...
+        for i in range(len(wfn_S)):
+            ms_spinstate.append(ms_S[i])
+            nele_spinstate.append(nele_S[i])
+            wfn_spinstate.append(wfn_S[i])
+            E_spinstate.append(E_S[i])
+
+    nstate_spinstate = len(ms_spinstate)
+    ncas_so = ncas *2
+    print(ms_spinstate)
+    #calculate rdm_so_ca:
+    print("calculate rdm...")
+    rdm_so_ca = np.zeros((nstate_spinstate, ncas_so, ncas_so))    
+    for ind, wfn in enumerate(wfn_spinstate):
+        rdm_so_ca[ind] = compute_rdm_ca_so(method.interface, wfn_spinstate[ind], wfn_spinstate[ind], nele_spinstate[ind], nele_spinstate[ind])
+    
+    # Compute transition RDMs
+    print("calculate trdm...")
+    rdm_so_tca = compute_rdm_tcat_so(method.interface, wfn_spinstate, nele_spinstate, offset = -1)
+
+    method.ncasci = nstate_spinstate
+    method.rdm_so.ca = rdm_so_ca
+    method.rdm_so.tca = rdm_so_tca
+ 
+#from rdms.py in prisim_beta
+def compute_rdm_ca_so(interface, bra = None, ket = None, nelecas_bra = None, nelecas_ket = None):
+
+    ncas = interface.ncas
+
+    #if bra is None:
+    #    bra = interface.wfn_casscf
+    #if ket is None:
+    #    ket = interface.wfn_casscf
+    #if nelecas_bra is None:
+    #    nelecas_bra = interface.nelecas
+    #if nelecas_ket is None:
+    #    nelecas_ket = interface.nelecas
+
+    rdm = interface.compute_rdm_ca_si(bra, ket, nelecas_bra, nelecas_ket)
+
+    rdm_so = np.zeros((2 * ncas, 2 * ncas))
+    if rdm[0] is not None:
+        rdm_so[::2,::2] = rdm[0].copy()
+    if rdm[1] is not None:
+        rdm_so[::2,1::2] = rdm[1].copy()
+    if rdm[2] is not None:
+        rdm_so[1::2,::2] = rdm[2].copy()
+    if rdm[3] is not None:
+        rdm_so[1::2,1::2] = rdm[3].copy()
+
+    return rdm_so
+
+#from rdms.py in prisim_beta
+def compute_rdm_tcat_so(interface, wfns, nelecasci, offset = 0):
+
+    if (not isinstance(wfns, list) or not isinstance(nelecasci, list)):
+        raise Exception("Provided wavefunctions and electron counts need to be stored as lists!")
+
+    if len(wfns) != len(nelecasci):
+        raise Exception("Number of wavefunctions and electron counts does not match!")
+
+    ncas = interface.ncas
+
+    nroots = len(wfns)
+
+    dim = (nroots + offset) * (nroots + 1 + offset) // 2
+
+    rdm_so = np.zeros((dim, 2 * ncas, 2 * ncas))
+    
+    # Loop over unique combination of states
+    for I in range(nroots):
+        for J in range(I + 1 + offset):
+            P = (I + offset) * (I + 1 + offset) // 2 + J
+            rdm_so[P] = compute_rdm_ca_so(interface, wfns[I], wfns[J], nelecasci[I], nelecasci[J])
+    
+    return rdm_so
+
+
+def l_rdm_mat(method,l1_mo, S_total, ms_total, I_total):
+    
+    RDM_so(method)
+    mf = method.interface.mf
+    mo = method.mo
+    ncore = method.ncore 
+    #n_micro_states = sum(method.ref_wfn_deg)
+    nmo = method.nmo
+    ncas = method.ncas
+    ncore_so = method.ncore *2
+    rdm_ca_so = method.rdm_so.ca
+    trdm_ca_so = method.rdm_so.tca
+    ncas_so = ncas *2
+
+    rdm_total = np.zeros((nmo*2, nmo*2))
+    rdm_total[:ncore_so, :ncore_so] += np.identity(ncore_so)
+    ncasci=len(method.evec_soc)
+    ms = ms_total
+    spin_sq = S_total
+    l_mat = np.zeros((3,ncasci,ncasci),dtype='complex')
+
+    for I in range(ncasci):
+        for J in range(ncasci):
+            if I==J:
+
+                # Spin-part
+                #T_x = 0.5 * (rdm_ca_so[I, 1::2, ::2] + rdm_ca_so[J, ::2, 1::2])
+                #T_y = 0.5j * (rdm_ca_so[I, 1::2, ::2] - rdm_ca_so[J, ::2, 1::2])
+                #T_z = 0.5 * (rdm_ca_so[I, ::2, ::2] - rdm_ca_so[J, 1::2, 1::2])
+                #s_mat[0,I,J] += np.trace(T_x)
+                #s_mat[1,I,J] += np.trace(T_y)
+                #s_mat[2,I,J] += np.trace(T_z)
+                
+                # L-part
+                rdm_total[ncore_so:ncore_so + ncas_so, ncore_so:ncore_so+ncas_so] = rdm_ca_so[I]
+                T0_0 =  (rdm_total[::2,::2] + rdm_total[1::2,1::2])
+
+                l_mat[0,I,J] += np.einsum('ij,ij',T0_0,l1_mo[0])
+                l_mat[1,I,J] += np.einsum('ij,ij',T0_0,l1_mo[1])
+                l_mat[2,I,J] += np.einsum('ij,ij',T0_0,l1_mo[2])
+            
+            elif I>J:
+                P = (I*(I-1))//2 + J
+
+                # Spin-part
+                #T_x = 0.5 * (trdm_ca_so[P, 1::2,::2] + trdm_ca_so[P,::2,1::2])
+                #T_y = 0.5j * (trdm_ca_so[P, 1::2, ::2] - trdm_ca_so[P, ::2, 1::2])
+                #T_z = 0.5 * (trdm_ca_so[P, ::2, ::2] - trdm_ca_so[P, 1::2, 1::2])
+                #
+                #s_mat[0,I,J] += np.trace(T_x)
+                #s_mat[1,I,J] += np.trace(T_y)
+                #s_mat[2,I,J] += np.trace(T_z)
+                
+                # L-part
+                if (ms[I] == ms[J]) and (spin_sq[I] == spin_sq[J]): 
+                    rdm_total[ncore_so:ncore_so+ncas_so, ncore_so:ncore_so+ncas_so] = trdm_ca_so[P]
+                    T0_0 =  (rdm_total[::2,::2] + rdm_total[1::2,1::2])
+
+                    l_mat[0,I,J] += np.einsum('ij,ij',T0_0,l1_mo[0])
+                    l_mat[1,I,J] += np.einsum('ij,ij',T0_0,l1_mo[1])
+                    l_mat[2,I,J] += np.einsum('ij,ij',T0_0,l1_mo[2])
+
+            elif J>I:
+                P = (J*(J-1))//2 + I
+                trdm_ca_so_t = trdm_ca_so[P].T
+
+                # Spin-part
+                #T_x = 0.5 * (trdm_ca_so_t[1::2,::2] + trdm_ca_so_t[::2,1::2])
+                #T_y = 0.5j * (trdm_ca_so_t[1::2, ::2] - trdm_ca_so_t[::2, 1::2])
+                #T_z = 0.5 * (trdm_ca_so_t[::2, ::2] - trdm_ca_so_t[1::2, 1::2])
+
+                #s_mat[0,I,J] += np.trace(T_x)
+                #s_mat[1,I,J] += np.trace(T_y)
+                #s_mat[2,I,J] += np.trace(T_z)
+                
+                # L-part
+                if (ms[I] == ms[J]) and (spin_sq[I] == spin_sq[J]): 
+                    rdm_total[ncore_so:ncore_so+ncas_so, ncore_so:ncore_so+ncas_so] = trdm_ca_so_t
+                    T0_0 =  (rdm_total[::2,::2] + rdm_total[1::2,1::2])
+                    
+                    l_mat[0,I,J] += np.einsum('ij,ij',T0_0,l1_mo[0])
+                    l_mat[1,I,J] += np.einsum('ij,ij',T0_0,l1_mo[1])
+                    l_mat[2,I,J] += np.einsum('ij,ij',T0_0,l1_mo[2])
+    
+    return l_mat
+
+
 def gtensor(method, S_total, ms_total, I_total):
     print("Calculating g-tensor...")
     mf = method.interface.mf
@@ -309,7 +564,7 @@ def gtensor_general(method, S_total, ms_total, I_total):
     for I in range(n_micro_states):
         for J in range(n_micro_states):
             if J>=I:
-                if  ((S_total[I]-S_total[J])<1e-8) and ((ms_total[I]-ms_total[J])<1e-8):
+                if  (np.abs(S_total[I]-S_total[J])<1e-8) and (np.abs(ms_total[I]-ms_total[J])<1e-8):
                     i = I_total[I]
                     j = I_total[J]
                     rdm_mo = np.zeros((nmo, nmo),dtype='complex')  # Reset RDM in MO Basis   
@@ -320,13 +575,26 @@ def gtensor_general(method, S_total, ms_total, I_total):
                     rdm_mo[ncore:ncore + ncas ,ncore:ncore + ncas] = rdm_ca
                     if I == J:
                         rdm_mo[:ncore, :ncore] = 2 * np.eye(method.ncore)
-                
+                    #print(rdm_mo)
+                    #exit()
                     l_mat[0,I,J] += np.einsum('ij,ij',rdm_mo,l1_mo[0])
                     l_mat[1,I,J] += np.einsum('ij,ij',rdm_mo,l1_mo[1])
                     l_mat[2,I,J] += np.einsum('ij,ij',rdm_mo,l1_mo[2])
     l_mat[0] = l_mat[0] + np.conj(l_mat[0]).T
     l_mat[1] = l_mat[1] + np.conj(l_mat[1]).T
     l_mat[2] = l_mat[2] + np.conj(l_mat[2]).T
+
+
+    #l_mat_rdm = l_rdm_mat(method,l1_mo, S_total, ms_total, I_total)
+
+    #print(l_mat_rdm[0]-l_mat[0])   
+    #print(l_mat_rdm[1]-l_mat[1])
+    #print(l_mat_rdm[2]-l_mat[2])     
+    #print(l_mat_rdm[2])
+    #print(l_mat[2])            
+    
+    #exit()
+  
 
     Kramer_index = 0 #int(np.sum(qdnevpt_degeneracy[0:de_index]))
     print("kramer_index(alaways set ground state)=",Kramer_index)
@@ -337,37 +605,23 @@ def gtensor_general(method, S_total, ms_total, I_total):
     Kramer_pair  = qdnevpt_evec[:,Kramer_index:Kramer_index+multicity] 
     
     # define unique Kramer's doublet
-    test_kramer_z = np.einsum('ai,ib,bj->aj',np.conj(Kramer_pair).T , s_mat[2] , Kramer_pair)
-    print("kramer_z_old=")
-    print(test_kramer_z)
+    S_old = np.einsum('ai,kib,bj->kaj',np.conj(Kramer_pair).T , s_mat , Kramer_pair)
+    L_old = np.einsum('ai,kib,bj->kaj',np.conj(Kramer_pair).T , l_mat , Kramer_pair)
 
-    test_kramer_lx = np.einsum('ai,ib,bj->aj',np.conj(Kramer_pair).T , l_mat[0] , Kramer_pair)
-    print("kramer_lx_old=")
-    print(test_kramer_lx)
-
-    test_kramer_ly = np.einsum('ai,ib,bj->aj',np.conj(Kramer_pair).T , l_mat[1] , Kramer_pair)
-    print("kramer_ly_old=")
-    print(test_kramer_ly)
-    
-    test_kramer_lz = np.einsum('ai,ib,bj->aj',np.conj(Kramer_pair).T , l_mat[2] , Kramer_pair)
-    print("kramer_lz_old=")
-    print(test_kramer_lz)
-
-    test_Jz = test_kramer_lz + test_kramer_z * 2.002319
+    test_Jz = L_old + S_old * 2.002319
+    Hab_old = L_old + S_old * 2.002319
 
     #z_en, z_evec = np.linalg.eigh(test_kramer_z)#test_Jz)
     #print("Use Sz to transform...")
     
-    z_en, z_evec = np.linalg.eigh(test_Jz)
+    z_en, z_evec = np.linalg.eigh(Hab_old[2])
     print("Use Jz to transform...")
-
     Kramer_pair_2 = Kramer_pair @ z_evec
-    
+    Kramer_pair_new =  Kramer_pair_2
 
-    #test_kramer_z = np.diag(test_kramer_z)
-    test_kramer_z = np.real(z_en)
-    print("kramer_z=", test_kramer_z)
-    reorder_list  = np.argsort(test_kramer_z)
+    #test_kramer_z = np.real(z_en)
+    #print("kramer_z=", test_kramer_z)
+    #reorder_list  = np.argsort(test_kramer_z)
 
     #print("reorder=", reorder_list)
     #Kramer_pair_new = np.zeros([ncasci,3],dtype='complex')
@@ -375,36 +629,40 @@ def gtensor_general(method, S_total, ms_total, I_total):
     #Kramer_pair_new[:,1] = Kramer_pair_2[:,reorder_list[1]]
     #Kramer_pair_new[:,2] = Kramer_pair_2[:,reorder_list[0]]
 
-    Kramer_pair_new = Kramer_pair_2
-    test_kramer_z = np.einsum('ai,ib,bj->aj',np.conj(Kramer_pair_new).T , s_mat[2] , Kramer_pair_new)
+   #Kramer_pair_new = Kramer_pair
+    #test_kramer_z = np.einsum('ai,ib,bj->aj',np.conj(Kramer_pair_new).T , s_mat[2] , Kramer_pair_new)
 
-    print("after=", test_kramer_z )
+    #print("after=", test_kramer_z )
 
-    test_kramer_x = np.einsum('ai,ib,bj->aj',np.conj(Kramer_pair_new).T , s_mat[0] , Kramer_pair_new)
+    #test_kramer_x = np.einsum('ai,ib,bj->aj',np.conj(Kramer_pair_new).T , s_mat[0] , Kramer_pair_new)
     
-    print("Sx=")
-    print(test_kramer_x)
+    #print("Sx=")
+    #print(test_kramer_x)
     #if np.real(test_kramer_y[0,1]) < 0:
     #    #print("Change 0 -> -0")
     #    Kramer_pair[:, 0] = - Kramer_pair[:, 0]
 
     #print(qdnevpt_evec)
-    print("Kramer_pair_new=")
-    print(Kramer_pair_new)
+    #print("Kramer_pair_new=")
+    #print(Kramer_pair_new)
     
    
     
     # S in Kramer_pair basis
-    S_kramer = np.einsum('ai,kib,bj->kaj',np.conj(Kramer_pair_new).T , s_mat , Kramer_pair_new)
+    S_new = np.einsum('ai,kib,bj->kaj',np.conj(Kramer_pair_new).T , s_mat , Kramer_pair_new)
     # L in Kramer_pair basis
-    L_kramer = np.einsum('ai,kib,bj->kaj',np.conj(Kramer_pair_new).T , l_mat , Kramer_pair_new) 
+    L_new = np.einsum('ai,kib,bj->kaj',np.conj(Kramer_pair_new).T , l_mat , Kramer_pair_new) 
     
     
-    Hab = L_kramer + S_kramer * 2.002319
+    Hab_new = L_new + S_new * 2.002319
+    Hab = Hab_new
+    #print(l_mat[0])
+    print(S_old[0])
+    print(L_old[0])
     print("Hab=")
     print(Hab)
-    print("S???")
-    print(S)
+    #print("S???")
+    #print(S)
     g=np.zeros([3,3])
     for i in range(3):
       g[i,0] = np.real(Hab[i,0,1]) *2/np.sqrt(S*2)
