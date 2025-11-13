@@ -248,8 +248,6 @@ def gtensor_general(method, S_total, ms_total, I_total):
     for i in range(n_micro_states):
         I = I_total[i]
         S[I] = S_total[i]
-    print(S_total)
-    print(S)
 
     multiplicity=[]
     for I in range(n_states):
@@ -280,14 +278,9 @@ def gtensor_general(method, S_total, ms_total, I_total):
         Sy = -C/2 * 1j
         Sy = np.diag(Sy,1)
         Sy = Sy - Sy.T
-        print(Sy)
         s_mat[1,A:A+multiplicity[I],A:A+multiplicity[I]]=Sy
 
         A += multiplicity[I]
-
-        
-    print(s_mat[1])
-    print(s_mat[2])
 
     ###L part########
     origin_type = 'charge'
@@ -336,8 +329,8 @@ def gtensor_general(method, S_total, ms_total, I_total):
     l_mat[2] = l_mat[2] + np.conj(l_mat[2]).T
 
     Kramer_index = 0 #int(np.sum(qdnevpt_degeneracy[0:de_index]))
-    print("kramer_index(fix alaways set ground state)=",Kramer_index)
-    S = (-1 + np.sqrt(1+4*S_total[0])) / 2
+    print("kramer_index(alaways set ground state)=",Kramer_index)
+    S = S_total[0]
     multicity = np.round(S*2+1)
     multicity = int(multicity)
     print("Calculating g-tensor for multicity = ", multicity )
@@ -382,7 +375,7 @@ def gtensor_general(method, S_total, ms_total, I_total):
     #Kramer_pair_new[:,1] = Kramer_pair_2[:,reorder_list[1]]
     #Kramer_pair_new[:,2] = Kramer_pair_2[:,reorder_list[0]]
 
-    Kramer_pair_new = Kramer_pair
+    Kramer_pair_new = Kramer_pair_2
     test_kramer_z = np.einsum('ai,ib,bj->aj',np.conj(Kramer_pair_new).T , s_mat[2] , Kramer_pair_new)
 
     print("after=", test_kramer_z )
@@ -410,13 +403,15 @@ def gtensor_general(method, S_total, ms_total, I_total):
     Hab = L_kramer + S_kramer * 2.002319
     print("Hab=")
     print(Hab)
-    
+    print("S???")
+    print(S)
     g=np.zeros([3,3])
     for i in range(3):
       g[i,0] = np.real(Hab[i,0,1]) *2/np.sqrt(S*2)
       g[i,1] = np.imag(Hab[i,0,1]) *(-2)/np.sqrt(S*2)
       g[i,2] = np.real(Hab[i,0,0])/S
     
+    #g[0,2]=0
     #g[1,1] = - g[1,1]
     #print(g)
     #g = (g + g.T)/2
