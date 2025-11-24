@@ -261,7 +261,7 @@ def l_rdm_mat(method,l1_mo, S_total, ms_total, I_total):
     return l_mat
 
 
-def gtensor(method, S_total, ms_total, I_total):
+def gtensor(method, evec_soc, S_total, ms_total, I_total):
     print("Calculating g-tensor...")
     mf = method.interface.mf
     mo = method.mo
@@ -273,7 +273,7 @@ def gtensor(method, S_total, ms_total, I_total):
     mo_coeff = method.mo
     nmo = method.nmo
     ncas = method.ncas
-    qdnevpt_evec  = method.evec_soc
+    qdnevpt_evec  = evec_soc
     
     S = np.zeros(n_states)
     for i in range(n_micro_states):
@@ -347,7 +347,7 @@ def gtensor(method, S_total, ms_total, I_total):
     for I in range(n_micro_states):
         for J in range(n_micro_states):
             if J>=I:
-                if  ((S_total[I]-S_total[J])<1e-8) and ((ms_total[I]-ms_total[J])<1e-8):
+                if  (np.abs(S_total[I]-S_total[J])<1e-8) and (np.abs(ms_total[I]-ms_total[J])<1e-8):
                     i = I_total[I]
                     j = I_total[J]
                     rdm_mo = np.zeros((nmo, nmo),dtype='complex')  # Reset RDM in MO Basis   
