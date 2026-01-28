@@ -190,9 +190,25 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,origin_type = 'charge'
         MMM = magnetization(H,B_vec,en_soc,M,T)
         print(H,"  ",MMM)
 
+    data = np.genfromtxt("gridpoints.txt")
+    phi, theta, weight = np.hsplit(data, 3) 
+
+    for I in range(15):
+        H = I * 0.5
+        summation = 0
+        for i in range(150):
+            H_dir_x = np.sin(theta[i])*np.cos(phi[i])
+            H_dir_y = np.sin(theta[i])*np.sin(phi[i])
+            H_dir_z = np.cos(theta[i])
+            B_vec = np.array([H_dir_x, H_dir_y, H_dir_z])
+            B_vec = np.reshape(B_vec,3)
+            #print(B_vec)
+            summation += magnetization(H,B_vec,en_soc,M,T) * weight[i]
+    
+        print(H,"  ",summation)
 
 
-    exit()
+    '''
     print("###################################")
     answer=np.zeros(15)
     for I in range(15):
@@ -220,9 +236,13 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,origin_type = 'charge'
         #print((E_av_2-E_av)/(h)*27/5.788381e-5)
         answer[I] = (E_av_2-E_av)/(2*h)*27/5.788381e-5
         print(H,"  ",answer[I])
+    '''
+
+
 
 
 def magnetization(B_s,B_vec,en_soc,M,T):
+    B_vec = B_vec / np.linalg.norm(B_vec)
     kb = scipy.constants.k * 2.294e+17
     n_micro_states = len(en_soc)
     B = B_s * B_vec
