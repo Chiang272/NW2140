@@ -128,239 +128,260 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
     S = np.einsum('ai,kib,bj->kaj',np.conj(evec_soc).T , s_mat , evec_soc)
     L = np.einsum('ai,kib,bj->kaj',np.conj(evec_soc).T , l_mat , evec_soc)
 
-    #print("S=")
-    #print(S_old)
-    #print("L=")
-    #print(L_old)
 
-    #from scipy.integrate import lebedev_rule
-    #import scipy.integrate as integrate
     # Parameter
     T= 4
-    #B = np.array([5000,0,0]) # Gauss
     kb = scipy.constants.k * 2.294e+17
-
     J= (S*2.002319 + L ) #/2 #2 is Bohr magneton
-    #zero = en_soc[0]
-    #for i in range(n_micro_states):
-    #    en_soc[i] = (en_soc[i] - zero)
-
-    B_s = 1
-    B_vec1=np.array([1,0,0])
-    B_unit = np.eye(3)
-    chi = np.zeros((3,3))
-    for k in range(3):
-        for l in range(3):
-            if k==l:
-                B_k=B_unit[k]
-                chi[k,k]= susceptibility(B_s,B_vec1,en_soc,J,T,dB_k=B_k) #* T
-            
-            else:
-                B_k=B_unit[k]
-                B_l=B_unit[l]
-                chi[k,l]= susceptibility(B_s,B_vec1,en_soc,J,T,dB_k=B_k,dB_l=B_l) #* T
+    h_s = 0.001
+    print("h_s=",h_s,"T")
 
 
 
-    print(chi)
-    print(chi*T)
-
-
-    #from NW2140 import magnetic_properties
-    #scan_H = np.array([1])
-    #scan_T = np.array([4])
-    #N_states = 6
-    #mux = -J[0]
-    #muy = -J[1]
-    #muz = -J[2]
-    #ZERO = H_sf[0,0]
-    #H_sf = (H_sf - ZERO *np.eye(6)) * 219474.63136314
-    #print(H_sf)
-    #HSOC = (HSOC) * 219474.63136314
-    #SO_perturbed_matrix = H_sf + HSOC
-    #magnetic_properties.compute_average_susceptibility(N_states, scan_H, scan_T, mux, muy, muz, SO_perturbed_matrix, type_of_func = "susceptibility")
-    #magnetic_properties.compute_susceptibility_tensor(N_states, scan_H, H_direction, scan_T, mux, muy, muz, SO_perturbed_matrix)  
-    #exit()
-
-
-    data = np.genfromtxt("gridpoints.txt")
-    phi, theta, weight = np.hsplit(data, 3) 
-    #B_vec1 = np.array([1,0,0])
-    B_vec2 = np.array([1,0,0])
-    
-    chi_av=0
-    for i in range(150):
-        H_dir_x = np.sin(theta[i])*np.cos(phi[i])
-        H_dir_y = np.sin(theta[i])*np.sin(phi[i])
-        H_dir_z = np.cos(theta[i])
-        B_vec1 = np.array([H_dir_x, H_dir_y, H_dir_z])
-        B_vec1 = np.reshape(B_vec1,3)
-        #M_av += magnetization(H,B_vec,en_soc,J,T) * weight[i]
-
-        h_s = 0.01
-
-        chi_av += susceptibility(B_s,B_vec1,en_soc,J,T,dB_k=B_vec1) * weight[i]
-    
-    print(chi_av*T)
-
-
-    print("powder_M:")
-    for I in range(15):
-        H = I * 0.5
-        M_av = 0
-        for i in range(150):
-            H_dir_x = np.sin(theta[i])*np.cos(phi[i])
-            H_dir_y = np.sin(theta[i])*np.sin(phi[i])
-            H_dir_z = np.cos(theta[i])
-            B_vec = np.array([H_dir_x, H_dir_y, H_dir_z])
-            B_vec = np.reshape(B_vec,3)
-            #print(B_vec)
-            M_av += magnetization(H,B_vec,en_soc,J,T) * weight[i]
-    
-        print(H,"  ",M_av)
-    print("My MMMM:")
-    H = 1
-    B_vec = np.array(([1,0,0]))
-    #print(magnetization(H,B_vec,en_soc,J,T,dB_k=np.array([1,0,0])))
-    #print(magnetization(H,B_vec,en_soc,J,T,dB_k=np.array([0,1,0])))
-    #print(magnetization(H,B_vec,en_soc,J,T,dB_k=np.array([0,0,1])))
-
-    
+    #ezMagnet set up 
     from NW2140 import magnetic_properties
-    scan_H = np.array([1])
-    scan_T = np.array([4])
-    H_direction=np.array(([1,0,0]))
-    N_states = 6
+    N_states = n_micro_states
     mux = -J[0]
     muy = -J[1]
     muz = -J[2]
     ZERO = H_sf[0,0]
-    H_sf = (H_sf - ZERO *np.eye(6)) * 219474.63136314
+    H_sf = (H_sf - ZERO *np.eye(n_micro_states)) * 219474.63136314
     HSOC = (HSOC) * 219474.63136314
     SO_perturbed_matrix = H_sf + HSOC
-    magnetic_properties.compute_magnetization_vector(N_states, scan_H, H_direction, scan_T, mux, muy, muz, SO_perturbed_matrix)
-    magnetic_properties.compute_average_susceptibility(N_states, scan_H, scan_T, mux, muy, muz, SO_perturbed_matrix, type_of_func = "susceptibility")
-    magnetic_properties.compute_susceptibility_tensor(N_states, scan_H, H_direction, scan_T, mux, muy, muz, SO_perturbed_matrix) 
-    magnetic_properties.compute_average_magnetization(N_states, scan_H, scan_T, mux, muy, muz, SO_perturbed_matrix, type_of_func = "magnetization")
-    exit()
 
 
 
-    for I in range(15):
-        H = I * 0.5
-        #calculate numercial dE/dB 
-        B = np.array([H,0,0])
-        en_ze =  E_ze(B,en_soc,J)
-        h_s = 0.01
-        h=np.array([h_s,0,0])
-        '''
-        A1 = E_ze(B+h,en_soc,M)
-        A2 = E_ze(B-h,en_soc,M)
-        A3 = E_ze(B+2*h,en_soc,M)
-        A4 = E_ze(B-2*h,en_soc,M)
+    #Powder data information
+    powder_data = np.genfromtxt("gridpoints.txt")
+    data = powder_data
+    phi, theta, weight = np.hsplit(data, 3) 
 
-        dE = np.zeros(n_micro_states)
-        for i in range(n_micro_states):
-            dE[i] =  4 * ( A1[i] - A2[i] ) / (2*h_s) 
-            dE[i] -=  ( A3[i] - A4[i]) / (4*h_s) 
-            dE[i] = dE[i] /3
 
-            dE[i] = (A1[i]-A2[i]) / (2*h_s)
+    ###Powder magnetization
+    Bs_list = np.zeros(15)
+    for i in range(15):
+        H = i * 0.5
+        Bs_list[i] = H
+    T_list=np.array([4])
+    #print("Bs_list=",Bs_list)
+    Powder_magnetization(powder_data,Bs_list,T_list,en_soc,J,h_s)
+    magnetic_properties.compute_average_magnetization(N_states, Bs_list, T_list, mux, muy, muz, SO_perturbed_matrix, type_of_func = "magnetization")
 
-        print(dE)
-        '''
 
-        A1 = E_ze(B+h,en_soc,J)
-        A2 = E_ze(B-h,en_soc,J)
-        dE = np.zeros(n_micro_states)
-        for i in range(n_micro_states):
-            dE[i] = (A1[i]-A2[i]) / (2*h_s)
-
-        #partial function
-        Z = partial_function(en_ze,T)
+    ###Powder susceptibility
+    Bs_list = np.zeros(15)
+    for i in range(15):
+        H = i * 0.5
+        Bs_list[i] = H
+    T_list=np.array([4])
+    Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s)
+    magnetic_properties.compute_average_susceptibility(N_states,  Bs_list, T_list, mux, muy, muz, SO_perturbed_matrix, type_of_func = "susceptibility")
     
-        MM=0
-        for i in range(n_micro_states):
-            MM -= dE[i] * np.exp(-(en_ze[i]-en_ze[0])/(T*kb))/Z *27.2113862459817/5.7883817982e-5
+    ###Vector magnetization
+    B_vec=np.array([1,0,0])
+    Bs_list = np.zeros(15)
+    for i in range(15):
+        H = i * 0.5
+        Bs_list[i] = H
+    T_list=np.array([4])
+    vector_magnetization(B_vec,Bs_list,T_list,en_soc,J,h_s)
+    magnetic_properties.compute_magnetization_vector(N_states, Bs_list, B_vec,T_list, mux, muy, muz, SO_perturbed_matrix)
 
-        #print("MM=")
-        print(H,"  ",MM)
+
+    ###Tensor  susceptibility
+    B_vec=np.array([1,0,0])
+    Bs_list = np.array([1])
+    T_list = np.array([1,2,3,4,5])
+    tensor_susceptibility(B_vec,Bs_list,T_list,en_soc,J,h_s)
+    magnetic_properties.compute_susceptibility_tensor(N_states,Bs_list, B_vec, T_list, mux, muy, muz, SO_perturbed_matrix) 
+
+ 
 
         
-    print("WWwWWWWWWWWWW")
-    for I in range(15):
-        H = I * 0.5
-        B_vec = np.array([1,0,0])
-        MMM = magnetization(H,B_vec,en_soc,J,T)
-        print(H,"  ",MMM)
-    print("XXXXXXXXXXXX")
 
-
-    for I in range(15):
-        H = I * 0.5
-        M_av = 0
-        for i in range(150):
-            H_dir_x = np.sin(theta[i])*np.cos(phi[i])
-            H_dir_y = np.sin(theta[i])*np.sin(phi[i])
-            H_dir_z = np.cos(theta[i])
-            B_vec = np.array([H_dir_x, H_dir_y, H_dir_z])
-            B_vec = np.reshape(B_vec,3)
-            #print(B_vec)
-            M_av += magnetization(H,B_vec,en_soc,J,T) * weight[i]
+    ###############chi_av calcuated by M ################################## 
+    #H = 1
+    #chi_av = 0
+    #M_av = 0
+    #for i in range(150):
+    #    H_dir_x = np.sin(theta[i])*np.cos(phi[i])
+    #    H_dir_y = np.sin(theta[i])*np.sin(phi[i])
+    #    H_dir_z = np.cos(theta[i])
+    #    B_vec = np.array([H_dir_x, H_dir_y, H_dir_z])
+    #    B_vec = np.reshape(B_vec,3)
+    #    #M_av += magnetization(H,B_vec,en_soc,J,T) * weight[i]
+    #
+    #    h_s = 0.01
+    #
+    #    M1_cm3T = magnetization(H+h_s,B_vec,en_soc,J,T) *9.27401549e-21*6.0221367e23/10000#*0.5585  #convert Bohr mageton to cm3T 
+    #    M2_cm3T = magnetization(H-h_s,B_vec,en_soc,J,T) *9.27401549e-21*6.0221367e23/10000#*0.5585 
+    #    chi = (M1_cm3T-M2_cm3T) / (2*h_s)
+    #    chi_av += chi * weight[i]
+    ############################################################################ 
     
-        print(H,"  ",M_av)
-    ##############
-    print("!!!!!!!!!!!!!!!!!!")
-    H = 1
-    chi_av = 0
-    M_av = 0
-    for i in range(150):
-        H_dir_x = np.sin(theta[i])*np.cos(phi[i])
-        H_dir_y = np.sin(theta[i])*np.sin(phi[i])
-        H_dir_z = np.cos(theta[i])
-        B_vec = np.array([H_dir_x, H_dir_y, H_dir_z])
-        B_vec = np.reshape(B_vec,3)
-        #M_av += magnetization(H,B_vec,en_soc,J,T) * weight[i]
 
-        h_s = 0.01
+    ###############other way chi_av calcuated by M ################################## 
+    #h_s = 0.01
+    #H = 1
+    #M_av_1 = 0
+    #M_av_2 = 0
+    #for i in range(150):
+    #    H_dir_x = np.sin(theta[i])*np.cos(phi[i])
+    #    H_dir_y = np.sin(theta[i])*np.sin(phi[i])
+    #    H_dir_z = np.cos(theta[i])
+    #    B_vec = np.array([H_dir_x, H_dir_y, H_dir_z])
+    #    B_vec = np.reshape(B_vec,3)
+    #    M_av_1 += magnetization(H+h_s,B_vec,en_soc,J,T) * weight[i]
+    #    M_av_2 += magnetization(H-h_s,B_vec,en_soc,J,T) * weight[i]
+    #
+    #M_av_1_cm3T = M_av_1 *9.27401549e-21*6.0221367e23/10000
+    #M_av_2_cm3T = M_av_2 *9.27401549e-21*6.0221367e23/10000
+    #
+    #chi_new = (M_av_1_cm3T-M_av_2_cm3T) / (2*h_s)
+    #
+    #print(H," ",chi_new*T)
 
-        M1_cm3T = magnetization(H+h_s,B_vec,en_soc,J,T) *9.27401549e-21*6.0221367e23/10000#*0.5585  #convert Bohr mageton to cm3T 
-        M2_cm3T = magnetization(H-h_s,B_vec,en_soc,J,T) *9.27401549e-21*6.0221367e23/10000#*0.5585 
-        chi = (M1_cm3T-M2_cm3T) / (2*h_s)
-        chi_av += chi * weight[i]
+
+
+
+
+def Powder_magnetization(powder_data,Bs_list,T_list,en_soc,J,h_s):
     
-    print("HHHHH")
-    print(H," ",chi_av*T)
+    phi, theta, weight = np.hsplit(powder_data, 3) 
+    M_av_all = np.zeros((len(T_list),len(Bs_list)))
+    for I in range(len(T_list)):
+        T = T_list[I]
+        for K in range(len(Bs_list)):
+            Bs = Bs_list[K]
+            M_av = 0
+            for i in range(150):
+                H_dir_x = np.sin(theta[i])*np.cos(phi[i])
+                H_dir_y = np.sin(theta[i])*np.sin(phi[i])
+                H_dir_z = np.cos(theta[i])
+                B_vec = np.array([H_dir_x, H_dir_y, H_dir_z])
+                B_vec = np.reshape(B_vec,3)
+                #print(B_vec)
+                M_av += magnetization(Bs,B_vec,en_soc,J,T,h_s) * weight[i]
+                
+            M_av = float(M_av)
+            #print(Bs,"  ",M_av)
+            M_av_all[I,K] =  M_av
 
-    print("AAAAA")
-    h_s = 0.01
-    H = 1
-    M_av_1 = 0
-    M_av_2 = 0
-    for i in range(150):
-        H_dir_x = np.sin(theta[i])*np.cos(phi[i])
-        H_dir_y = np.sin(theta[i])*np.sin(phi[i])
-        H_dir_z = np.cos(theta[i])
-        B_vec = np.array([H_dir_x, H_dir_y, H_dir_z])
-        B_vec = np.reshape(B_vec,3)
-        M_av_1 += magnetization(H+h_s,B_vec,en_soc,J,T) * weight[i]
-        M_av_2 += magnetization(H-h_s,B_vec,en_soc,J,T) * weight[i]
+    print("\nPowder_magnetization(Bohr magneton)" )
+    print("-----------------------------------")
+    print("TEMP(K)   B(T)    M(Bohr magneton)")
+    print("-----------------------------------")
+    
+    for  I in range(len(T_list)):
+        T = T_list[I]
+        for K in range(len(Bs_list)):
+            Bs = Bs_list[K]
+            print("%4d  %8.2f %14.6f " % (T, Bs, M_av_all[I,K]))
 
-    M_av_1_cm3T = M_av_1 *9.27401549e-21*6.0221367e23/10000
-    M_av_2_cm3T = M_av_2 *9.27401549e-21*6.0221367e23/10000
+def Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s):
+    
+    phi, theta, weight = np.hsplit(powder_data, 3) 
+    chi_av_all= np.zeros((len(T_list),len(Bs_list)))
+    for I in range(len(T_list)):
+        T = T_list[I]
+        for K in range(len(Bs_list)):
+            Bs = Bs_list[K]
+            chi_av = 0
+            for i in range(150):
+                H_dir_x = np.sin(theta[i])*np.cos(phi[i])
+                H_dir_y = np.sin(theta[i])*np.sin(phi[i])
+                H_dir_z = np.cos(theta[i])
+                B_vec1  = np.array([H_dir_x, H_dir_y, H_dir_z])
+                B_vec1  = np.reshape(B_vec1,3)
+                #M_av += magnetization(H,B_vec,en_soc,J,T) * weight[i]
+                h_s = 0.01
+                chi_av += susceptibility(Bs,B_vec1,en_soc,J,T,h_s,dB_k=B_vec1) * weight[i]
+            
+            chi_av_all[I,K] = chi_av
 
-    chi_new = (M_av_1_cm3T-M_av_2_cm3T) / (2*h_s)
+    
+    print("\nPowder_susceptibility(cm3/mol)" )
+    print("--------------------------------------------")
+    print("TEMP(K)   B(T)         X_av          X_av*T")
+    print("--------------------------------------------")
+    
+    for  I in range(len(T_list)):
+        T = T_list[I]
+        for K in range(len(Bs_list)):
+            Bs = Bs_list[K]
+            print("%4d  %8.2f %14.6f %14.6f" % (T, Bs, chi_av_all[I,K],chi_av_all[I,K]*T))
 
-    print(H," ",chi_new*T)
+def vector_magnetization(B_vec,Bs_list,T_list,en_soc,J,h_s):
+    B_unit = np.eye(3)
+    M_xyz_all= np.zeros((len(T_list),len(Bs_list),3))
+    for I in range(len(T_list)):
+        T = T_list[I]
+        for K in range(len(Bs_list)):
+            Bs = Bs_list[K]
+            M_xyz_all[I,K,0] = magnetization(Bs,B_vec,en_soc,J,T,h_s,dB_k=B_unit[0])
+            M_xyz_all[I,K,1] = magnetization(Bs,B_vec,en_soc,J,T,h_s,dB_k=B_unit[1])
+            M_xyz_all[I,K,2] = magnetization(Bs,B_vec,en_soc,J,T,h_s,dB_k=B_unit[2])
+
+    
+    print("\nMagnetization vector (Bohr magneton) in B vector=",B_vec)
+    print("--------------------------------------------------------")
+    print("TEMP(K)   B(T)          Mx           My           Mz")
+    print("--------------------------------------------------------")
+    
+    for  I in range(len(T_list)):
+        T = T_list[I]
+        for K in range(len(Bs_list)):
+            Bs = Bs_list[K]
+            print("%4d  %8.2f %14.6f %12.6f %12.6f" % (T, Bs, M_xyz_all[I,K,0],M_xyz_all[I,K,1],M_xyz_all[I,K,2]))
+
+
+
+
+
+def tensor_susceptibility(B_vec,Bs_list,T_list,en_soc,J,h_s):
+    print("Susceptibility tensor X*T (cm3/mol) in B vector=", B_vec)
+    B_unit = np.eye(3)
+    chi_eval_all= np.zeros((len(T_list),len(Bs_list),3))
+    for I in range(len(T_list)):
+        T = T_list[I]
+        for K in range(len(Bs_list)):
+            Bs = Bs_list[K]
+            chi = np.zeros((3,3))
+            for k in range(3):
+                for l in range(3):
+                    if k==l:
+                        B_k=B_unit[k]
+                        chi[k,k]= susceptibility(Bs,B_vec,en_soc,J,T,h_s,dB_k=B_k) 
+                    else:
+                        B_k=B_unit[k]
+                        B_l=B_unit[l]
+                        chi[k,l]= susceptibility(Bs,B_vec,en_soc,J,T,h_s,dB_k=B_k,dB_l=B_l) 
+
+            chi_T = chi * T
+            print("TEMP(K)=",T," Bs(T)=",Bs)
+            print(chi_T)
+            chi_T_eval, chi_T_evec = np.linalg.eigh(chi_T)
+            chi_eval_all[I,K] = chi_T_eval
+
+    print("\nEigenvalue of Susceptibility tensor * T (cm3K/mol)" )
+    print("--------------------------------------------------------")
+    print("TEMP(K)   B(T)         X1*T         X2*T         X3*T")
+    print("--------------------------------------------------------")
+    
+    for  I in range(len(T_list)):
+        T = T_list[I]
+        for K in range(len(Bs_list)):
+            Bs = Bs_list[K]
+            print("%4d  %8.2f %14.6f %12.6f %12.6f" % (T, Bs, chi_eval_all[I,K,0],chi_eval_all[I,K,1],chi_eval_all[I,K,2]))
+
+    
 
 
 
 
 
 
-
-
-def magnetization(B_s,B_vec,en_soc,J,T,dB_k=None):
+def magnetization(B_s,B_vec,en_soc,J,T,h_s,dB_k=None):
     
     kb = scipy.constants.k * 2.294e+17
     n_micro_states = len(en_soc)
@@ -369,7 +390,9 @@ def magnetization(B_s,B_vec,en_soc,J,T,dB_k=None):
         dB_k = B_vec
     else:
         dB_k = dB_k / np.linalg.norm(dB_k)
-
+    
+    #print("B_vec=",B_vec)
+    #print("dB_k=",dB_k)
 
     #Set zero pint energy
     zero = en_soc[0]
@@ -379,7 +402,7 @@ def magnetization(B_s,B_vec,en_soc,J,T,dB_k=None):
 
     B_svec = B_s * B_vec
     en_ze =  E_ze(B_svec,en_soc,J)
-    h_s = 0.01
+
 
     #B1 = [i * (B_s + h_s) for i in B_vec]
     #B2 = [i * (B_s - h_s) for i in B_vec]
@@ -391,7 +414,8 @@ def magnetization(B_s,B_vec,en_soc,J,T,dB_k=None):
     #    B2.append(i * (B_s - h_s))
     B1 = B_svec + dB_k * h_s
     B2 = B_svec - dB_k * h_s
-
+    #print("B1=",B1)
+    #print("B2=",B2)
     '''
     A1 = E_ze(B+h,en_soc,M)
     A2 = E_ze(B-h,en_soc,M)
@@ -421,14 +445,14 @@ def magnetization(B_s,B_vec,en_soc,J,T,dB_k=None):
     
 
     
-def susceptibility(B_s,B_vec1,en_soc,J,T,dB_k=None,dB_l=None):
+def susceptibility(B_s,B_vec1,en_soc,J,T,h_s,dB_k=None,dB_l=None):
     B_vec1 = B_vec1 / np.linalg.norm(B_vec1)
     dB_k = dB_k / np.linalg.norm(dB_k)
     kb = scipy.constants.k * 2.294e+17
     n_micro_states = len(en_soc)
     B_svec1 = B_s * B_vec1
     en_ze =  E_ze(B_svec1,en_soc,J)
-    h_s = 0.01
+
     #h=np.array([h_s,0,0])
 
     #B1 = [i * (B_s + h_s) for i in B_vec]
