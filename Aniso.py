@@ -163,6 +163,7 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
 
 
     print(chi)
+    print(chi*T)
 
 
     #from NW2140 import magnetic_properties
@@ -360,15 +361,22 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
 
 
 def magnetization(B_s,B_vec,en_soc,J,T,dB_k=None):
-
+    
+    kb = scipy.constants.k * 2.294e+17
+    n_micro_states = len(en_soc)
     B_vec = B_vec / np.linalg.norm(B_vec)
     if dB_k is None:
         dB_k = B_vec
     else:
         dB_k = dB_k / np.linalg.norm(dB_k)
 
-    kb = scipy.constants.k * 2.294e+17
-    n_micro_states = len(en_soc)
+
+    #Set zero pint energy
+    zero = en_soc[0]
+    for i in range(n_micro_states):
+        en_soc[i] = (en_soc[i] - zero)
+
+
     B_svec = B_s * B_vec
     en_ze =  E_ze(B_svec,en_soc,J)
     h_s = 0.01
@@ -407,7 +415,7 @@ def magnetization(B_s,B_vec,en_soc,J,T,dB_k=None):
 
     MM=0
     for i in range(n_micro_states):
-        MM -= dE[i] * np.exp(-(en_ze[i]-en_ze[0])/(T*kb))/Z *27.2113862459817/5.7883817982e-5
+        MM -= dE[i] * np.exp(-(en_ze[i])/(T*kb))/Z *27.2113862459817/5.7883817982e-5
 
     return MM #in Bohr magneton unit
     
@@ -460,9 +468,9 @@ def susceptibility(B_s,B_vec1,en_soc,J,T,dB_k=None,dB_l=None):
         E_ze2 = E_ze(B2,en_soc,J)  #* 219474.63136314
         E_ze3 = E_ze(B3,en_soc,J)  #* 219474.63136314
 
-        Z1 = partial_function_noshift(E_ze1,T)
-        Z2 = partial_function_noshift(E_ze2,T)
-        Z3 = partial_function_noshift(E_ze3,T)
+        Z1 = partial_function(E_ze1,T)
+        Z2 = partial_function(E_ze2,T)
+        Z3 = partial_function(E_ze3,T)
 
         lnZ1 = np.log(Z1)
         lnZ2 = np.log(Z2)
@@ -505,10 +513,10 @@ def susceptibility(B_s,B_vec1,en_soc,J,T,dB_k=None,dB_l=None):
         E_ze3 = E_ze(B3,en_soc,J)  #* 219474.63136314
         E_ze4 = E_ze(B4,en_soc,J)  #* 219474.63136314
 
-        Z1 = partial_function_noshift(E_ze1,T)
-        Z2 = partial_function_noshift(E_ze2,T)
-        Z3 = partial_function_noshift(E_ze3,T)
-        Z4 = partial_function_noshift(E_ze4,T)
+        Z1 = partial_function(E_ze1,T)
+        Z2 = partial_function(E_ze2,T)
+        Z3 = partial_function(E_ze3,T)
+        Z4 = partial_function(E_ze4,T)
         
 
         lnZ1 = np.log(Z1)
@@ -559,22 +567,11 @@ def partial_function(en_ze,T):
     #print("final=")
     #print((en_ze[1]-en_ze[0] )/(T*kb)*4.3597482E-18)
     for i in range(len(en_ze)):
-        Z += np.exp(-(en_ze[i]-en_ze[0])/(T*kb))
+        Z += np.exp(-(en_ze[i])/(T*kb))
 
     return Z
 
-def partial_function_noshift(en_ze,T):
-    kb = scipy.constants.k * 2.294e+17 #unit is Hartree/K
-    
-    Z=0
-    ##print("en_ze=",en_ze)
-    #print("final=")
-    #print((en_ze[1]-en_ze[0] )/(T*kb)*4.3597482E-18)
-    for i in range(len(en_ze)):
-        dE = (en_ze[i]) #*219474.63136314
-        Z += np.exp(-dE/(T*kb))
 
-    return Z
 
 def partial_function_cm(en_ze,T):
     kb = 0.69503877 #Boltzmann constant cm-1K-1
