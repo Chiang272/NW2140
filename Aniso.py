@@ -147,7 +147,10 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
     ZERO = H_sf[0,0]
     H_sf = (H_sf - ZERO *np.eye(n_micro_states)) * 219474.63136314
     HSOC = (HSOC) * 219474.63136314
-    SO_perturbed_matrix = H_sf + HSOC
+    H_01 = H_sf + HSOC
+    eval_H_01, evac_H_01 = np.linalg.eigh(H_01)
+
+    SO_perturbed_matrix = np.diagflat(eval_H_01)
 
 
 
