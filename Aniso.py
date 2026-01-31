@@ -297,7 +297,6 @@ def Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s):
                 B_vec1  = np.array([H_dir_x, H_dir_y, H_dir_z])
                 B_vec1  = np.reshape(B_vec1,3)
                 #M_av += magnetization(H,B_vec,en_soc,J,T) * weight[i]
-                h_s = 0.01
                 chi_av += susceptibility(Bs,B_vec1,en_soc,J,T,h_s,dB_k=B_vec1) * weight[i]
             
             chi_av_all[I,K] = chi_av
