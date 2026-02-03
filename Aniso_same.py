@@ -180,6 +180,7 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
     Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_average_susceptibility(N_states,  Bs_list, T_list, mux, muy, muz, SO_perturbed_matrix, type_of_func = "susceptibility")
     
+    
     ###Vector magnetization
     B_vec=np.array([1,0,0])
     Bs_list = np.zeros(15)

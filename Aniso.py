@@ -149,9 +149,7 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
     HSOC = (HSOC) * 219474.63136314
     H_01 = H_sf + HSOC
     eval_H_01, evac_H_01 = np.linalg.eigh(H_01)
-
     SO_perturbed_matrix = np.diagflat(eval_H_01)
-
 
 
     #Powder data information
@@ -180,6 +178,7 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
     Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_average_susceptibility(N_states,  Bs_list, T_list, mux, muy, muz, SO_perturbed_matrix, type_of_func = "susceptibility")
     
+
     ###Vector magnetization
     B_vec=np.array([1,0,0])
     Bs_list = np.zeros(15)
@@ -281,6 +280,7 @@ def Powder_magnetization(powder_data,Bs_list,T_list,en_soc,J,h_s):
             Bs = Bs_list[K]
             print("%4d  %8.2f %14.6f " % (T, Bs, M_av_all[I,K]))
 
+
 def Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s):
     
     phi, theta, weight = np.hsplit(powder_data, 3) 
@@ -313,6 +313,7 @@ def Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s):
             Bs = Bs_list[K]
             print("%4d  %8.2f %14.6f %14.6f" % (T, Bs, chi_av_all[I,K],chi_av_all[I,K]*T))
 
+
 def vector_magnetization(B_vec,Bs_list,T_list,en_soc,J,h_s):
     B_unit = np.eye(3)
     M_xyz_all= np.zeros((len(T_list),len(Bs_list),3))
@@ -335,9 +336,6 @@ def vector_magnetization(B_vec,Bs_list,T_list,en_soc,J,h_s):
         for K in range(len(Bs_list)):
             Bs = Bs_list[K]
             print("%4d  %8.2f %14.6f %12.6f %12.6f" % (T, Bs, M_xyz_all[I,K,0],M_xyz_all[I,K,1],M_xyz_all[I,K,2]))
-
-
-
 
 
 def tensor_susceptibility(B_vec,Bs_list,T_list,en_soc,J,h_s):
@@ -385,7 +383,7 @@ def tensor_susceptibility(B_vec,Bs_list,T_list,en_soc,J,h_s):
 
 def magnetization(B_s,B_vec,en_soc,J,T,h_s,dB_k=None):
     
-    kb = scipy.constants.k * 2.294e+17
+    kb = scipy.constants.k / 4.3597447222060e-18 #* 2.294e+17
     n_micro_states = len(en_soc)
     B_vec = B_vec / np.linalg.norm(B_vec)
     if dB_k is None:
@@ -450,7 +448,7 @@ def magnetization(B_s,B_vec,en_soc,J,T,h_s,dB_k=None):
 def susceptibility(B_s,B_vec1,en_soc,J,T,h_s,dB_k=None,dB_l=None):
     B_vec1 = B_vec1 / np.linalg.norm(B_vec1)
     dB_k = dB_k / np.linalg.norm(dB_k)
-    kb = scipy.constants.k * 2.294e+17
+    kb = scipy.constants.k / 4.3597447222060e-18#* 2.294e+17
     n_micro_states = len(en_soc)
     B_svec1 = B_s * B_vec1
     en_ze =  E_ze(B_svec1,en_soc,J)
@@ -586,7 +584,7 @@ def E_ze(B,en_soc,J):
     return en_ze #Hartree
 
 def partial_function(en_ze,T):
-    kb = scipy.constants.k * 2.294e+17 #unit is Hartree/K
+    kb = scipy.constants.k / 4.3597447222060e-18 #* 2.294e+17 #unit is Hartree/K
     
     Z=0
     ##print("en_ze=",en_ze)
