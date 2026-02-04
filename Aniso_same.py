@@ -165,18 +165,21 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
     for i in range(15):
         H = i * 0.5
         Bs_list[i] = H
-    T_list=np.array([4])
+    T_list=np.array([1.8])
     #print("Bs_list=",Bs_list)
     Powder_magnetization(powder_data,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_average_magnetization(N_states, Bs_list, T_list, mux, muy, muz, SO_perturbed_matrix, type_of_func = "magnetization")
 
 
     ###Powder susceptibility
-    Bs_list = np.zeros(15)
-    for i in range(15):
-        H = i * 0.5
-        Bs_list[i] = H
-    T_list=np.array([4])
+    T_list = np.zeros(21)
+    #for i in range(15):
+    #    H = i * 0.5
+    #    Bs_list[i] = H
+    Bs_list = np.array([0.1])
+    for i in range(21):
+        T = 14.75 * i + 5
+        T_list[i]=T
     Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_average_susceptibility(N_states,  Bs_list, T_list, mux, muy, muz, SO_perturbed_matrix, type_of_func = "susceptibility")
     
@@ -187,15 +190,15 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
     for i in range(15):
         H = i * 0.5
         Bs_list[i] = H
-    T_list=np.array([4])
+    T_list=np.array([1.8])
     vector_magnetization(B_vec,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_magnetization_vector(N_states, Bs_list, B_vec,T_list, mux, muy, muz, SO_perturbed_matrix)
 
 
     ###Tensor  susceptibility
-    B_vec=np.array([1,0,0])
-    Bs_list = np.array([1])
-    T_list = np.array([1,2,3,4,5])
+    B_vec=np.array([0,0,1])
+    Bs_list = np.array([0.1])
+    T_list = np.array([5,100,200,250])
     tensor_susceptibility(B_vec,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_susceptibility_tensor(N_states,Bs_list, B_vec, T_list, mux, muy, muz, SO_perturbed_matrix) 
 
@@ -280,7 +283,7 @@ def Powder_magnetization(powder_data,Bs_list,T_list,en_soc,J,h_s):
         T = T_list[I]
         for K in range(len(Bs_list)):
             Bs = Bs_list[K]
-            print("%4d  %8.2f %14.8f " % (T, Bs, M_av_all[I,K]))
+            print("%6.2f  %8.2f %14.8f " % (T, Bs, M_av_all[I,K]))
 
 def Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s):
     
@@ -312,7 +315,7 @@ def Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s):
         T = T_list[I]
         for K in range(len(Bs_list)):
             Bs = Bs_list[K]
-            print("%4d  %8.2f %14.8f %14.8f" % (T, Bs, chi_av_all[I,K],chi_av_all[I,K]*T))
+            print("%6.2f  %8.2f %14.8f %14.8f" % (T, Bs, chi_av_all[I,K],chi_av_all[I,K]*T))
 
 def vector_magnetization(B_vec,Bs_list,T_list,en_soc,J,h_s):
     B_unit = np.eye(3)
@@ -335,7 +338,7 @@ def vector_magnetization(B_vec,Bs_list,T_list,en_soc,J,h_s):
         T = T_list[I]
         for K in range(len(Bs_list)):
             Bs = Bs_list[K]
-            print("%4d  %8.2f %14.8f %12.8f %12.8f" % (T, Bs, M_xyz_all[I,K,0],M_xyz_all[I,K,1],M_xyz_all[I,K,2]))
+            print("%6.2f  %8.2f %14.8f %12.8f %12.8f" % (T, Bs, M_xyz_all[I,K,0],M_xyz_all[I,K,1],M_xyz_all[I,K,2]))
 
 
 
@@ -375,7 +378,7 @@ def tensor_susceptibility(B_vec,Bs_list,T_list,en_soc,J,h_s):
         T = T_list[I]
         for K in range(len(Bs_list)):
             Bs = Bs_list[K]
-            print("%4d  %8.2f %14.8f %12.8f %12.8f" % (T, Bs, chi_eval_all[I,K,0],chi_eval_all[I,K,1],chi_eval_all[I,K,2]))
+            print("%6.2f  %8.2f %14.8f %12.8f %12.8f" % (T, Bs, chi_eval_all[I,K,0],chi_eval_all[I,K,1],chi_eval_all[I,K,2]))
 
     
 
