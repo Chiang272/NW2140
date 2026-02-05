@@ -5,6 +5,7 @@ from functools import reduce
 from pyscf.lib.parameters import LIGHT_SPEED
 from pyscf.x2c import sfx2c1e
 from pyscf.x2c import x2c
+import pyscf.dft.LebedevGrid
 from sympy.physics.quantum.cg import CG
 from pyscf.fci.direct_spin1 import trans_rdm1s
 from prism import qd_nevpt2
@@ -13,25 +14,9 @@ import scipy
 
 
 
-def print_matrix_fortran_style(mat, name="matrix"):
-    mat = np.asarray(mat)
-    nrow, ncol = mat.shape
-
-    # header
-    print(f"${name}")
-    print(f"{nrow} {ncol}")
-
-    # body
-    for i in range(nrow):
-        line = ""
-        for j in range(ncol):
-            line += f"{mat[i, j]: .14E} "
-        print(line)
 
 
-
-
-def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type = 'charge'):
+def SUS(flag,interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type = 'charge'):
     mf = interface.mf
     mo = interface.mo
     ncore = interface.ncore 
@@ -130,10 +115,9 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
 
 
     # Parameter
-    T= 4
     kb = scipy.constants.k * 2.294e+17
     J= (S*2.002319 + L ) #/2 #2 is Bohr magneton
-    h_s = 0.001
+    h_s = flag.step_h_s
     print("h_s=",h_s,"T")
 
 
@@ -153,50 +137,64 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
 
 
     #Powder data information
-    powder_data = np.genfromtxt("gridpoints.txt")
-    data = powder_data
-    phi, theta, weight = np.hsplit(data, 3) 
+    
+    if flag.powder == "gridpoints":
+        print("Import gridpoints.txt")
+        powder_data = np.genfromtxt("gridpoints.txt")
+        data = powder_data
+        phi, theta, weight = np.hsplit(data, 3) 
+
+        Powder_data_xyzw = np.zeros([150,4])
+        for i in range(150):
+            H_dir_x = np.sin(theta[i])*np.cos(phi[i])
+            H_dir_y = np.sin(theta[i])*np.sin(phi[i])
+            H_dir_z = np.cos(theta[i])
+            Powder_data_xyzw[i,0] = H_dir_x
+            Powder_data_xyzw[i,1] = H_dir_y
+            Powder_data_xyzw[i,2] = H_dir_z 
+            Powder_data_xyzw[i,3] = weight[i]
+    
+    elif flag.powder == "REPULSION":
+        print("Import REPULSION DATA")
+        #from my own REPULSION
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        file_path = os.path.join(base_dir, "150_points.csv")
+        print("Loading:", file_path)
+        Powder_data_xyzw = np.loadtxt(file_path,delimiter=",",skiprows=0)
+
+    elif flag.powder == "LebedevGrid":
+        #from pyscf
+        print("Import LebedevGrid in pyscf...")
+        Powder_data_xyzw = pyscf.dft.LebedevGrid.MakeAngularGrid_266()
+        print("Number of LebedevGrid point:",len(Powder_data_xyzw))
 
 
     ###Powder magnetization
-    Bs_list = np.zeros(15)
-    for i in range(15):
-        H = i * 0.5
-        Bs_list[i] = H
-    T_list=np.array([1.8])
-    #print("Bs_list=",Bs_list)
-    Powder_magnetization(powder_data,Bs_list,T_list,en_soc,J,h_s)
+    Bs_list = flag.Bs_powder_M
+    T_list  = flag.T_powder_M
+    Powder_magnetization(Powder_data_xyzw,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_average_magnetization(N_states, Bs_list, T_list, mux, muy, muz, SO_perturbed_matrix, type_of_func = "magnetization")
 
 
     ###Powder susceptibility
-    T_list = np.zeros(21)
-    #for i in range(15):
-    #    H = i * 0.5
-    #    Bs_list[i] = H
-    Bs_list = np.array([0.1])
-    for i in range(21):
-        T = 14.75 * i + 5
-        T_list[i]=T
-    Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s)
+    Bs_list = flag.Bs_powder_chi
+    T_list  = flag.T_powder_chi
+    Powder_susceptibility(Powder_data_xyzw,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_average_susceptibility(N_states,  Bs_list, T_list, mux, muy, muz, SO_perturbed_matrix, type_of_func = "susceptibility")
     
 
     ###Vector magnetization
-    B_vec=np.array([1,0,0])
-    Bs_list = np.zeros(15)
-    for i in range(15):
-        H = i * 0.5
-        Bs_list[i] = H
-    T_list=np.array([1.8])
+    B_vec = flag.B_vec_M
+    Bs_list = flag.Bs_vec_M
+    T_list  = flag.T_vec_M
     vector_magnetization(B_vec,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_magnetization_vector(N_states, Bs_list, B_vec,T_list, mux, muy, muz, SO_perturbed_matrix)
 
 
     ###Tensor  susceptibility
-    B_vec=np.array([0,0,1])
-    Bs_list = np.array([0.1])
-    T_list = np.array([5,100,200,250])
+    B_vec = flag.B_vec_chi
+    Bs_list = flag.Bs_vec_chi
+    T_list  = flag.T_vec_chi
     tensor_susceptibility(B_vec,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_susceptibility_tensor(N_states,Bs_list, B_vec, T_list, mux, muy, muz, SO_perturbed_matrix) 
 
@@ -252,21 +250,18 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
 
 def Powder_magnetization(powder_data,Bs_list,T_list,en_soc,J,h_s):
     
-    phi, theta, weight = np.hsplit(powder_data, 3) 
     M_av_all = np.zeros((len(T_list),len(Bs_list)))
     for I in range(len(T_list)):
         T = T_list[I]
         for K in range(len(Bs_list)):
             Bs = Bs_list[K]
             M_av = 0
-            for i in range(150):
-                H_dir_x = np.sin(theta[i])*np.cos(phi[i])
-                H_dir_y = np.sin(theta[i])*np.sin(phi[i])
-                H_dir_z = np.cos(theta[i])
-                B_vec = np.array([H_dir_x, H_dir_y, H_dir_z])
+            for i in range(len(powder_data)):
+                B_vec = powder_data[i,0:3]
                 B_vec = np.reshape(B_vec,3)
+                weight = powder_data[i,3]
                 #print(B_vec)
-                M_av += magnetization(Bs,B_vec,en_soc,J,T,h_s) * weight[i]
+                M_av += magnetization(Bs,B_vec,en_soc,J,T,h_s) * weight
                 
             M_av = float(M_av)
             #print(Bs,"  ",M_av)
@@ -286,21 +281,18 @@ def Powder_magnetization(powder_data,Bs_list,T_list,en_soc,J,h_s):
 
 def Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s):
     
-    phi, theta, weight = np.hsplit(powder_data, 3) 
     chi_av_all= np.zeros((len(T_list),len(Bs_list)))
     for I in range(len(T_list)):
         T = T_list[I]
         for K in range(len(Bs_list)):
             Bs = Bs_list[K]
             chi_av = 0
-            for i in range(150):
-                H_dir_x = np.sin(theta[i])*np.cos(phi[i])
-                H_dir_y = np.sin(theta[i])*np.sin(phi[i])
-                H_dir_z = np.cos(theta[i])
-                B_vec1  = np.array([H_dir_x, H_dir_y, H_dir_z])
+            for i in range(len(powder_data)):
+                B_vec1  = powder_data[i,0:3]
                 B_vec1  = np.reshape(B_vec1,3)
+                weight = powder_data[i,3]
                 #M_av += magnetization(H,B_vec,en_soc,J,T) * weight[i]
-                chi_av += susceptibility(Bs,B_vec1,en_soc,J,T,h_s,dB_k=B_vec1) * weight[i]
+                chi_av += susceptibility(Bs,B_vec1,en_soc,J,T,h_s,dB_k=B_vec1) * weight
             
             chi_av_all[I,K] = chi_av
 

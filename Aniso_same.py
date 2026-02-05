@@ -31,7 +31,7 @@ def print_matrix_fortran_style(mat, name="matrix"):
 
 
 
-def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type = 'charge'):
+def SUS(flag,interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type = 'charge'):
     mf = interface.mf
     mo = interface.mo
     ncore = interface.ncore 
@@ -133,7 +133,7 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
     T= 4
     kb = scipy.constants.k * 2.294e+17
     J= (S*2.002319 + L ) #/2 #2 is Bohr magneton
-    h_s = 0.001
+    h_s = flag.step_h_s
     print("h_s=",h_s,"T")
 
 
@@ -161,44 +161,31 @@ def SUS(interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type
 
 
     ###Powder magnetization
-    Bs_list = np.zeros(15)
-    for i in range(15):
-        H = i * 0.5
-        Bs_list[i] = H
-    T_list=np.array([1.8])
-    #print("Bs_list=",Bs_list)
+    Bs_list = flag.Bs_powder_M
+    T_list  = flag.T_powder_M
     Powder_magnetization(powder_data,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_average_magnetization(N_states, Bs_list, T_list, mux, muy, muz, SO_perturbed_matrix, type_of_func = "magnetization")
 
 
     ###Powder susceptibility
-    T_list = np.zeros(21)
-    #for i in range(15):
-    #    H = i * 0.5
-    #    Bs_list[i] = H
-    Bs_list = np.array([0.1])
-    for i in range(21):
-        T = 14.75 * i + 5
-        T_list[i]=T
+    Bs_list = flag.Bs_powder_chi
+    T_list  = flag.T_powder_chi
     Powder_susceptibility(powder_data,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_average_susceptibility(N_states,  Bs_list, T_list, mux, muy, muz, SO_perturbed_matrix, type_of_func = "susceptibility")
     
     
     ###Vector magnetization
-    B_vec=np.array([1,0,0])
-    Bs_list = np.zeros(15)
-    for i in range(15):
-        H = i * 0.5
-        Bs_list[i] = H
-    T_list=np.array([1.8])
+    B_vec = flag.B_vec_M
+    Bs_list = flag.Bs_vec_M
+    T_list  = flag.T_vec_M
     vector_magnetization(B_vec,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_magnetization_vector(N_states, Bs_list, B_vec,T_list, mux, muy, muz, SO_perturbed_matrix)
 
 
     ###Tensor  susceptibility
-    B_vec=np.array([0,0,1])
-    Bs_list = np.array([0.1])
-    T_list = np.array([5,100,200,250])
+    B_vec = flag.B_vec_chi
+    Bs_list = flag.Bs_vec_chi
+    T_list  = flag.T_vec_chi
     tensor_susceptibility(B_vec,Bs_list,T_list,en_soc,J,h_s)
     magnetic_properties.compute_susceptibility_tensor(N_states,Bs_list, B_vec, T_list, mux, muy, muz, SO_perturbed_matrix) 
 
