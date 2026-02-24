@@ -12,6 +12,312 @@ from prism import qd_nevpt2
 from prism import nevpt2
 import scipy
 
+def MCD(flag,interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type = 'charge'):
+    mf = interface.mf
+    mo = interface.mo
+    ncore = interface.ncore 
+    n_states = len(rdm[0,0])
+    n_micro_states = len(evec_soc)
+    mo_coeff = interface.mo
+    nmo = interface.nmo
+    ncas = interface.ncas
+    h2cm = interface.hartree_to_inv_cm
+    dip_mom_ao = interface.dip_mom_ao
+    
+
+    # Calculate spin-free S
+    S = np.zeros(n_states)
+    for i in range(n_micro_states):
+        I = I_total[i]
+        S[I] = S_total[i]
+
+    # Calculate spin-free multiplicity
+    multiplicity=[]
+    for I in range(n_states):
+        multiplicity.append(int(S[I]*2 + 1))
+    
+    # Calculate ms_total
+    ms_total = []
+    for I in range(n_states):
+        for i in range(multiplicity[I]):
+            ms_total.append(S[I]-i)
+
+    #contruct S matrix
+    s_mat = np.zeros((3,n_micro_states,n_micro_states),dtype='complex')
+    s_mat[2] = np.diag(ms_total)
+    A = 0
+    for I in range(n_states):
+        Sz=np.arange(S[I],-S[I]-1,-1)
+        C = []
+        for J in range(len(Sz)-1):
+            J += 1
+            C.append(np.sqrt( (S[I]-Sz[J]) * (S[I]+Sz[J]+1)))
+        C =np.array(C)
+        #Sx
+        Sx = C/2
+        Sx = np.diag(Sx,1)
+        Sx = Sx + Sx.T
+        #print(Sx)
+        s_mat[0,A:A+multiplicity[I],A:A+multiplicity[I]]=Sx
+        
+        #Sy
+        Sy = -C/2 * 1j
+        Sy = np.diag(Sy,1)
+        Sy = Sy - Sy.T
+        s_mat[1,A:A+multiplicity[I],A:A+multiplicity[I]]=Sy
+
+        A += multiplicity[I]
+
+    ###L part########
+    if origin_type == 'charge':
+        origin = [ 0, 0 ,0]
+        total_charge = 0
+        for atm in range(mf.mol.natm):
+            origin += mf.mol.atom_coord(atm) * mf.mol.atom_charge(atm)
+            total_charge += mf.mol.atom_charge(atm)
+        origin = origin / total_charge
+        print("origin=",origin)
+        mf.mol.set_common_orig(origin)
+    elif origin_type == 'atom1':
+        print("origin=",mf.mol.atom_coord(0))
+        mf.mol.set_common_orig(mf.mol.atom_coord(0))
+    else:
+        print("origin=",origin_type)
+        mf.mol.set_common_orig(origin_type)
+    l1_ao = 0 
+    l1_ao += -1j * mf.mol.intor('cint1e_cg_irxp_sph', comp=3)#, hermi=1) #cint1e_cg_irxp_sph int1e_giao_irjxp_sph
+    
+    # AO -> MO basis:
+    l1_mo = np.einsum('xpq,pi,qj->xij',l1_ao,mo,mo) 
+    l_mat = np.zeros((3,n_micro_states,n_micro_states),dtype='complex')
+    for I in range(n_micro_states):
+        for J in range(n_micro_states):
+            if J>=I:
+                if  (np.abs(S_total[I]-S_total[J])<1e-8) and (np.abs(ms_total[I]-ms_total[J])<1e-8):
+                    i = I_total[I]
+                    j = I_total[J]
+
+                    rdm_mo = np.zeros((nmo, nmo),dtype='complex')  # Reset RDM in MO Basis   
+                    rdm_mo = rdm[0,i,j] + rdm[1,i,j]
+
+                    l_mat[0,I,J] += np.einsum('ij,ij',rdm_mo,l1_mo[0])
+                    l_mat[1,I,J] += np.einsum('ij,ij',rdm_mo,l1_mo[1])
+                    l_mat[2,I,J] += np.einsum('ij,ij',rdm_mo,l1_mo[2])
+
+    l_mat[0] = l_mat[0] + np.conj(l_mat[0]).T
+    l_mat[1] = l_mat[1] + np.conj(l_mat[1]).T
+    l_mat[2] = l_mat[2] + np.conj(l_mat[2]).T
+
+    S = np.einsum('ai,kib,bj->kaj',np.conj(evec_soc).T , s_mat , evec_soc)
+    L = np.einsum('ai,kib,bj->kaj',np.conj(evec_soc).T , l_mat , evec_soc)
+
+
+
+    #construct dipolemoment in spin-free basis
+    dip_mom_mo = np.zeros_like(dip_mom_ao)
+    for d in range(dip_mom_ao.shape[0]):
+        dip_mom_mo[d] = mo_coeff.T @ dip_mom_ao[d] @ mo_coeff
+    dip_evec = np.zeros((3,n_micro_states,n_micro_states),dtype='complex')
+    for I in range(n_micro_states):
+        for J in range(n_micro_states):
+            if J>=I:
+                if  (np.abs(S_total[I]-S_total[J])<1e-8) and (np.abs(ms_total[I]-ms_total[J])<1e-8):
+                    i = I_total[I]
+                    j = I_total[J]
+                    rdm_mo = np.zeros((nmo, nmo),dtype='complex')  # Reset RDM in MO Basis   
+                    rdm_mo = rdm[0,i,j] + rdm[1,i,j]
+                    #l_mat[0,I,J] += np.einsum('ij,ij',rdm_mo,l1_mo[0])
+                    #l_mat[1,I,J] += np.einsum('ij,ij',rdm_mo,l1_mo[1])
+                    #l_mat[2,I,J] += np.einsum('ij,ij',rdm_mo,l1_mo[2])
+                    dip_evec[0,I,J] = np.einsum('pq,pq', dip_mom_mo[0], rdm_mo)
+                    dip_evec[1,I,J] = np.einsum('pq,pq', dip_mom_mo[1], rdm_mo)
+                    dip_evec[2,I,J] = np.einsum('pq,pq', dip_mom_mo[2], rdm_mo)
+    dip_evec[0] = dip_evec[0] + np.conj(dip_evec[0]).T
+    dip_evec[1] = dip_evec[1] + np.conj(dip_evec[1]).T
+    dip_evec[2] = dip_evec[2] + np.conj(dip_evec[2]).T
+    
+    #m_LCP = dip_evec[0] - 1j * dip_evec[1]
+    #m_RCP = dip_evec[0] + 1j * dip_evec[1]
+
+    # Parameter
+    kb = scipy.constants.k / 4.3597447222060e-18 #* 2.294e+17 #unit is Hartree/K
+    Mu = (S*2.002319 + L ) #/2 #2 is Bohr magneton
+    print("Mu:",Mu.shape)
+    B_s = 0.3
+    T = 1
+    #Powder data information
+    print("Import LebedevGrid in pyscf...")
+    Powder_data_xyzw = pyscf.dft.LebedevGrid.MakeAngularGrid_266()
+    print("Number of LebedevGrid point:",len(Powder_data_xyzw))
+    powder_data = Powder_data_xyzw
+
+
+    B_vec = np.array([1,1,1])
+    C,D,C1,D1 = MCD_vector(B_s,B_vec,T,en_soc,evec_soc,Mu,dip_evec) #,m_LCP,m_RCP)
+
+    print("C=",C)
+    print("D=",D)
+    #print("C/D=",C/D)
+
+    print("C1=",C1)
+    print("D1=",D1)
+    exit()
+
+
+    exit()
+    C_av = np.zeros(n_micro_states-1)
+    D_av = np.zeros(n_micro_states-1)
+    print("T=",T)
+    print("B=",B_s)
+    for i in range(len(powder_data)):
+        B_vec = powder_data[i,0:3]
+        B_vec = np.reshape(B_vec,3)
+        weight = powder_data[i,3]
+
+        C, D = MCD_vector(B_s,B_vec,T,en_soc,evec_soc,Mu,m_LCP,m_RCP)
+        C_av += C * weight
+        D_av += D * weight
+    
+    print("RESULT:")
+    print(C_av)
+    print(D_av)
+    print("########")
+    print(C_av/D_av)
+
+    exit()
+    en_ze, evec_ze = E_ze(B,en_soc,Mu)
+
+    #Transfer evec_ze back in spinfree basis
+    evec_ze_sfbasis = evec_soc @ evec_ze
+
+    #define Zero point
+    en_ze = en_ze - en_ze[0]*np.ones(len(en_ze))
+    print(en_ze)
+    print("!!!!!!!!!")
+    # Transform dipole moments from AO to MO basis
+
+    for d in range(dip_mom_ao.shape[0]):
+        dip_mom_mo[d] = mo_coeff.T @ dip_mom_ao[d] @ mo_coeff
+
+    # Construct RDM of ze
+    #rdm_ze = np.zeros((n_micro_states,n_micro_states,nmo, nmo),dtype='complex')
+    #rdm_sf = np.zeros((n_micro_states,n_micro_states,nmo, nmo),dtype='complex')
+
+    #for K in range(n_micro_states):
+    #    for state in range(K + 1, n_micro_states):
+            # Reset final transformed RDM
+    #        rdm_qd = np.zeros((nmo, nmo),dtype='complex')
+
+            # Looping over states I,J
+    #        for I in range(n_micro_states):
+    #            for J in range(n_micro_states):
+                    #if  (np.abs(S_total[I]-S_total[J])<1e-8) and (np.abs(ms_total[I]-ms_total[J])<1e-8):
+    #                i = I_total[I]
+    #                j = I_total[J]
+    #                rdm_mo = rdm[0,i,j] + rdm[1,i,j]
+    #                rdm_sf[K,state] += rdm_mo
+    #                rdm_ze[K,state] += np.conj(evec_ze_sfbasis)[I, state] * rdm_mo * evec_ze_sfbasis[J, K]
+            
+    #        rdm_ze[state,K] = np.conj(rdm_ze[K,state]).T
+    #        rdm_sf[state,K] = np.conj(rdm_sf[K,state]).T
+
+
+
+    m_LCP_ze = np.einsum('ai,ib,bj->aj',np.conj(evec_ze_sfbasis).T , m_LCP , evec_ze_sfbasis)
+    m_RCP_ze = np.einsum('ai,ib,bj->aj',np.conj(evec_ze_sfbasis).T , m_RCP , evec_ze_sfbasis)
+
+    print(m_LCP_ze.shape)
+    print(m_RCP_ze.shape)
+
+
+    #Build N
+    N = np.zeros(n_micro_states)
+    Z = partial_function(en_ze,T)
+
+    for i in range(n_micro_states):
+        N[i] = np.exp(-en_ze[i]/kb/T) / Z
+
+    #A = np.abs(m_LCP_ze[0,1]) ** 2 - np.abs(m_RCP_ze[0,1]) ** 2
+    #B = np.abs(m_LCP_ze[0,2]) ** 2 - np.abs(m_RCP_ze[0,2]) ** 2
+    #C = np.abs(m_LCP_ze[0,3]) ** 2 - np.abs(m_RCP_ze[0,3]) ** 2
+    #D = np.abs(m_LCP_ze[0,4]) ** 2 - np.abs(m_RCP_ze[0,4]) ** 2
+    #print("A=",A)
+    #print("B=",B)
+    #print("C=",C)
+    #print("D=",D)
+    #print("B/C=", B/C)
+
+
+
+
+def MCD_vector(B_s,B_vec,T,en_soc,evec_soc,Mu,dip_evec):
+    kb = scipy.constants.k / 4.3597447222060e-18 #* 2.294e+17
+    n_micro_states = len(en_soc)
+    B_vec = B_vec / np.linalg.norm(B_vec)
+
+    
+    #print("B_vec=",B_vec)
+    #print("dB_k=",dB_k)
+
+
+    B_svec = B_s * B_vec
+    #B_svec = [0.3]
+    en_ze, evec_ze = E_ze(B_svec,en_soc,Mu)
+
+    #Transfer evec_ze back in spinfree basis
+    evec_ze_sfbasis = evec_soc @ evec_ze
+
+    #define Zero point
+    en_ze = en_ze - en_ze[0]*np.ones(len(en_ze))
+    print("splitting:")
+    print(en_ze *219474.6 )
+    
+
+    m_LCP = dip_evec[0] - 1j * dip_evec[1]
+    m_RCP = dip_evec[0] + 1j * dip_evec[1]
+
+    m_LCP_ze = np.einsum('ai,ib,bj->aj',np.conj(evec_ze_sfbasis).T , m_LCP , evec_ze_sfbasis)
+    m_RCP_ze = np.einsum('ai,ib,bj->aj',np.conj(evec_ze_sfbasis).T , m_RCP , evec_ze_sfbasis)
+
+    print("m_LCP_ze[0,1]="),
+    print(np.abs(m_LCP_ze[0,2]))
+
+    print("m_RCP_ze[0,1]=")
+    print(np.abs(m_RCP_ze[0,2]))
+
+    #Build N
+    N = np.zeros(n_micro_states)
+    Z = partial_function(en_ze,T)
+
+    for i in range(n_micro_states):
+        N[i] = np.exp(-en_ze[i]/kb/T) / Z
+    print("Boltzmann:")
+    print(N)
+    #exit()
+
+    C = np.zeros(n_micro_states-1)
+    D = np.zeros(n_micro_states-1)
+    for I in range(n_micro_states-1):
+        I += 1
+        LCP_square = np.abs(m_LCP_ze[0,I]) ** 2
+        RCP_square = np.abs(m_RCP_ze[0,I]) ** 2
+
+        C[I-1] = (N[0]-N[I]) * (LCP_square - RCP_square)
+        D[I-1] = (N[0]-N[I]) * (LCP_square + RCP_square)
+
+    C1 = np.zeros(n_micro_states-2)
+    D1 = np.zeros(n_micro_states-2)
+    for I in range(n_micro_states-2):
+        I += 2
+        LCP_square = np.abs(m_LCP_ze[1,I]) ** 2
+        RCP_square = np.abs(m_RCP_ze[1,I]) ** 2
+
+        C1[I-2] = (N[1]-N[I]) * (LCP_square - RCP_square)
+        D1[I-2] = (N[1]-N[I]) * (LCP_square + RCP_square)
+
+
+    return C, D, C1, D1
+
 
 
 
@@ -115,7 +421,7 @@ def SUS(flag,interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin
 
 
     # Parameter
-    kb = scipy.constants.k * 2.294e+17
+    kb = scipy.constants.k / 4.3597447222060e-18 #* 2.294e+17 #unit is Hartree/K
     J= (S*2.002319 + L ) #/2 #2 is Bohr magneton
     h_s = flag.step_h_s
     print("h_s=",h_s,"T")
@@ -576,7 +882,7 @@ def E_ze(B,en_soc,J):
     H_total = H0+Hze
     en_ze,evec_ze = np.linalg.eigh(H_total)
 
-    return en_ze #Hartree
+    return en_ze,evec_ze #Hartree
 
 def partial_function(en_ze,T):
     kb = scipy.constants.k / 4.3597447222060e-18 #* 2.294e+17 #unit is Hartree/K
