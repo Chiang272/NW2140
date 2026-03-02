@@ -117,6 +117,10 @@ def MCD(flag,interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin
     dip_mom_mo = np.zeros_like(dip_mom_ao)
     for d in range(dip_mom_ao.shape[0]):
         dip_mom_mo[d] = mo_coeff.T @ dip_mom_ao[d] @ mo_coeff
+
+    rdm_sf = rdm[0] + rdm[1]
+
+    # Looping over CAS States
     dip_evec = np.zeros((3,n_micro_states,n_micro_states),dtype='complex')
     for I in range(n_micro_states):
         for J in range(n_micro_states):
@@ -124,43 +128,58 @@ def MCD(flag,interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin
                 if  (np.abs(S_total[I]-S_total[J])<1e-8) and (np.abs(ms_total[I]-ms_total[J])<1e-8):
                     i = I_total[I]
                     j = I_total[J]
-                    rdm_mo = np.zeros((nmo, nmo),dtype='complex')  # Reset RDM in MO Basis   
-                    rdm_mo = rdm[0,i,j] + rdm[1,i,j]
                     #l_mat[0,I,J] += np.einsum('ij,ij',rdm_mo,l1_mo[0])
                     #l_mat[1,I,J] += np.einsum('ij,ij',rdm_mo,l1_mo[1])
                     #l_mat[2,I,J] += np.einsum('ij,ij',rdm_mo,l1_mo[2])
-                    dip_evec[0,I,J] = np.einsum('pq,pq', dip_mom_mo[0], rdm_mo)
-                    dip_evec[1,I,J] = np.einsum('pq,pq', dip_mom_mo[1], rdm_mo)
-                    dip_evec[2,I,J] = np.einsum('pq,pq', dip_mom_mo[2], rdm_mo)
+                    dip_evec[0,I,J] = np.einsum('pq,pq', dip_mom_mo[0], rdm_sf[i,j])
+                    dip_evec[1,I,J] = np.einsum('pq,pq', dip_mom_mo[1], rdm_sf[i,j])
+                    dip_evec[2,I,J] = np.einsum('pq,pq', dip_mom_mo[2], rdm_sf[i,j])
     dip_evec[0] = dip_evec[0] + np.conj(dip_evec[0]).T
     dip_evec[1] = dip_evec[1] + np.conj(dip_evec[1]).T
     dip_evec[2] = dip_evec[2] + np.conj(dip_evec[2]).T
-    
-    #m_LCP = dip_evec[0] - 1j * dip_evec[1]
-    #m_RCP = dip_evec[0] + 1j * dip_evec[1]
+
+    #print("dip_evec=")
+    print(dip_evec)
+
+    dip_evec_soc = np.einsum('ai,kib,bj->kaj',np.conj(evec_soc).T , dip_evec , evec_soc)
+
+
+    #print("dip_evec_soc=")
+    #print(dip_evec_soc)
+    #exit()
+
+
 
     # Parameter
     kb = scipy.constants.k / 4.3597447222060e-18 #* 2.294e+17 #unit is Hartree/K
     Mu = (S*2.002319 + L ) #/2 #2 is Bohr magneton
     print("Mu:",Mu.shape)
-    B_s = 0.3
-    T = 1
+    B_s = flag.B_MCD #1##0.3 #0.0001/10000
+    T = flag.T_MCD
+    print("B_s=",B_s)
+    print("T=",T)
     #Powder data information
-    print("Import LebedevGrid in pyscf...")
-    Powder_data_xyzw = pyscf.dft.LebedevGrid.MakeAngularGrid_266()
-    print("Number of LebedevGrid point:",len(Powder_data_xyzw))
-    powder_data = Powder_data_xyzw
+    #print("Import LebedevGrid in pyscf...")
+    #Powder_data_xyzw = pyscf.dft.LebedevGrid.MakeAngularGrid_266()
+    #print("Number of LebedevGrid point:",len(Powder_data_xyzw))
+    #powder_data = Powder_data_xyzw
 
 
-    B_vec = np.array([1,1,1])
-    C,D,C1,D1 = MCD_vector(B_s,B_vec,T,en_soc,evec_soc,Mu,dip_evec) #,m_LCP,m_RCP)
+
+    B_vec = np.array([1,0,0])
+    C,D,C1,D1 = MCD_vector(B_s,B_vec,T,en_soc,evec_soc,Mu,dip_evec_soc) #,m_LCP,m_RCP)
 
     print("C=",C)
     print("D=",D)
-    #print("C/D=",C/D)
+    print("C/D=",C/D)
 
     print("C1=",C1)
     print("D1=",D1)
+    print("@@@@@@@@@@@@@@")
+    C,D,C1,D1 =MCD_vector_xyz(B_s,T,en_soc,evec_soc,Mu,dip_evec_soc)
+    print("C=",C )#*2/B_s)
+    print("D=",D)
+    #print("C/D=",C/D)
     exit()
 
 
@@ -250,7 +269,7 @@ def MCD(flag,interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin
 
 
 
-def MCD_vector(B_s,B_vec,T,en_soc,evec_soc,Mu,dip_evec):
+def MCD_vector(B_s,B_vec,T,en_soc,evec_soc,Mu,dip_evec_soc):
     kb = scipy.constants.k / 4.3597447222060e-18 #* 2.294e+17
     n_micro_states = len(en_soc)
     B_vec = B_vec / np.linalg.norm(B_vec)
@@ -267,22 +286,100 @@ def MCD_vector(B_s,B_vec,T,en_soc,evec_soc,Mu,dip_evec):
     #Transfer evec_ze back in spinfree basis
     evec_ze_sfbasis = evec_soc @ evec_ze
 
+    #evec_ze_sfbasis = evec_soc
+    #en_ze = en_soc
+    #define Zero point
+    en_ze = en_ze - en_ze[0]*np.ones(len(en_ze))
+    print("splitting:")
+    print(en_ze * 219474.63136314 )
+    
+    dip_evec_ze = np.einsum('ai,kib,bj->kaj',np.conj(evec_ze).T , dip_evec_soc , evec_ze)
+
+
+    m_LCP_ze = dip_evec_ze[1] - 1j * dip_evec_ze[2]
+    m_RCP_ze = dip_evec_ze[1] + 1j * dip_evec_ze[2]
+
+    #m_LCP_ze = np.einsum('ai,ib,bj->aj',np.conj(evec_ze_sfbasis).T , m_LCP , evec_ze_sfbasis)
+    #m_RCP_ze = np.einsum('ai,ib,bj->aj',np.conj(evec_ze_sfbasis).T , m_RCP , evec_ze_sfbasis)
+
+    print("m_LCP_ze="),
+    print(m_LCP_ze[0,3])
+
+    print("m_RCP_ze[0,2]=")
+    print(m_RCP_ze[0,3])
+
+    #Build N
+    N = np.zeros(n_micro_states)
+    Z = partial_function(en_ze,T)
+
+    for i in range(n_micro_states):
+        N[i] = np.exp(-en_ze[i]/kb/T) / Z
+    print("Boltzmann:")
+    print(N)
+    #exit()
+
+    C = np.zeros(n_micro_states-1)
+    D = np.zeros(n_micro_states-1)
+    for I in range(n_micro_states-1):
+        I += 1
+        LCP_square = np.abs(m_LCP_ze[0,I]) ** 2
+        RCP_square = np.abs(m_RCP_ze[0,I]) ** 2
+
+        C[I-1] = (N[0]-N[I]) * (LCP_square - RCP_square)
+        D[I-1] = (N[0]-N[I]) * (LCP_square + RCP_square)
+
+    C1 = np.zeros(n_micro_states-2)
+    D1 = np.zeros(n_micro_states-2)
+    for I in range(n_micro_states-2):
+        I += 2
+        print("I=",I)
+        LCP_square = np.abs(m_LCP_ze[1,I]) ** 2
+        RCP_square = np.abs(m_RCP_ze[1,I]) ** 2
+
+        C1[I-2] = (N[1]-N[I]) * (LCP_square - RCP_square)
+        D1[I-2] = (N[1]-N[I]) * (LCP_square + RCP_square)
+
+    
+
+    return C, D, C1, D1
+
+
+
+def MCD_vector_sph(B_s,B_vec,T,en_soc,evec_soc,Mu,dip_evec):
+    kb = scipy.constants.k / 4.3597447222060e-18 #* 2.294e+17
+    n_micro_states = len(en_soc)
+    B_vec = B_vec / np.linalg.norm(B_vec)
+
+    
+    #print("B_vec=",B_vec)
+    #print("dB_k=",dB_k)
+
+
+    B_svec = B_s * B_vec
+    #B_svec = [0.3]
+    en_ze, evec_ze = E_ze(B_svec,en_soc,Mu)
+
+    #Transfer evec_ze back in spinfree basis
+    evec_ze_sfbasis = evec_soc @ evec_ze
+
+    #evec_ze_sfbasis = evec_soc
+    #en_ze = en_soc
     #define Zero point
     en_ze = en_ze - en_ze[0]*np.ones(len(en_ze))
     print("splitting:")
     print(en_ze *219474.6 )
     
 
-    m_LCP = dip_evec[0] - 1j * dip_evec[1]
-    m_RCP = dip_evec[0] + 1j * dip_evec[1]
+    m_LCP = dip_evec[1] - 1j * dip_evec[2]
+    m_RCP = dip_evec[1] + 1j * dip_evec[2]
 
     m_LCP_ze = np.einsum('ai,ib,bj->aj',np.conj(evec_ze_sfbasis).T , m_LCP , evec_ze_sfbasis)
     m_RCP_ze = np.einsum('ai,ib,bj->aj',np.conj(evec_ze_sfbasis).T , m_RCP , evec_ze_sfbasis)
 
-    print("m_LCP_ze[0,1]="),
+    print("m_LCP_ze[0,2]="),
     print(np.abs(m_LCP_ze[0,2]))
 
-    print("m_RCP_ze[0,1]=")
+    print("m_RCP_ze[0,2]=")
     print(np.abs(m_RCP_ze[0,2]))
 
     #Build N
@@ -317,6 +414,115 @@ def MCD_vector(B_s,B_vec,T,en_soc,evec_soc,Mu,dip_evec):
 
 
     return C, D, C1, D1
+
+
+
+
+def MCD_vector_xyz(B_s,T,en_soc,evec_soc,Mu,dip_evec_soc):
+    kb = scipy.constants.k / 4.3597447222060e-18 #* 2.294e+17
+    n_micro_states = len(en_soc)
+    #B_vec = B_vec / np.linalg.norm(B_vec)
+
+    
+    #print("B_vec=",B_vec)
+    #print("dB_k=",dB_k)
+
+
+    #B_svec = B_s * B_vec
+    #B_svec = [0.3]
+    en_ze_x, evec_ze_x = E_ze(B_s * np.array([1,0,0]),en_soc,Mu)
+    en_ze_y, evec_ze_y = E_ze(B_s * np.array([0,1,0]),en_soc,Mu)
+    en_ze_z, evec_ze_z = E_ze(B_s * np.array([0,0,1]),en_soc,Mu)
+
+
+    #Transfer evec_ze back in spinfree basis
+    #evec_ze_sfbasis_x = evec_soc @ evec_ze_x
+    #evec_ze_sfbasis_y = evec_soc @ evec_ze_y
+    #evec_ze_sfbasis_z = evec_soc @ evec_ze_z
+
+
+
+    #For X:
+    dip_evec_ze_x = np.einsum('ai,kib,bj->kaj',np.conj(evec_ze_x).T , dip_evec_soc , evec_ze_x)
+    m_LCP_ze_x = dip_evec_ze_x[1] - 1j * dip_evec_ze_x[2]
+    m_RCP_ze_x = dip_evec_ze_x[1] + 1j * dip_evec_ze_x[2]
+
+
+    #For Y:
+    dip_evec_ze_y = np.einsum('ai,kib,bj->kaj',np.conj(evec_ze_y).T , dip_evec_soc , evec_ze_y)
+    m_LCP_ze_y = dip_evec_ze_y[2] - 1j * dip_evec_ze_y[0]
+    m_RCP_ze_y = dip_evec_ze_y[2] + 1j * dip_evec_ze_y[0]
+
+
+    #For Z:
+    dip_evec_ze_z = np.einsum('ai,kib,bj->kaj',np.conj(evec_ze_z).T , dip_evec_soc , evec_ze_z)
+    m_LCP_ze_z = dip_evec_ze_z[0] - 1j * dip_evec_ze_z[1]
+    m_RCP_ze_z = dip_evec_ze_z[0] + 1j * dip_evec_ze_z[1]
+
+
+    #define Zero point
+    en_soc = en_soc - en_soc[0]*np.ones(len(en_soc))
+    #Build N
+    N = np.zeros(n_micro_states)
+    Z = partial_function(en_soc,T)
+    for i in range(n_micro_states):
+        N[i] = np.exp(-en_soc[i]/kb/T) / Z
+    print("Boltzmann:")
+    print(N)
+    #exit()
+
+    C = np.zeros(n_micro_states-1,dtype='complex')
+    D = np.zeros(n_micro_states-1,dtype='complex')
+    for I in range(n_micro_states-1):
+        I += 1
+
+        #####X
+        LCP_square = np.conj(m_LCP_ze_x[0,I])  * m_LCP_ze_x[0,I]
+        RCP_square = np.conj(m_RCP_ze_x[0,I])  * m_RCP_ze_x[0,I]
+        C[I-1] += (N[0]-N[I]) * (LCP_square - RCP_square)/3
+        D[I-1] += (N[0]-N[I]) * (LCP_square + RCP_square)/3
+
+        #####Y
+        LCP_square = np.conj(m_LCP_ze_y[0,I])  * m_LCP_ze_y[0,I]
+        RCP_square = np.conj(m_RCP_ze_y[0,I])  * m_RCP_ze_y[0,I]
+        C[I-1] += (N[0]-N[I]) * (LCP_square - RCP_square)/3
+        D[I-1] += (N[0]-N[I]) * (LCP_square + RCP_square)/3
+
+        #####Z
+        LCP_square = np.conj(m_LCP_ze_z[0,I])  * m_LCP_ze_z[0,I]
+        RCP_square = np.conj(m_RCP_ze_z[0,I])  * m_RCP_ze_z[0,I]
+        C[I-1] += (N[0]-N[I]) * (LCP_square - RCP_square)/3
+        D[I-1] += (N[0]-N[I]) * (LCP_square + RCP_square)/3
+
+    C1 = np.zeros(n_micro_states-2)
+    D1 = np.zeros(n_micro_states-2)
+    #for I in range(n_micro_states-2):
+    #    I += 2
+    #    LCP_square = np.abs(m_LCP_ze[1,I]) ** 2
+    #    RCP_square = np.abs(m_RCP_ze[1,I]) ** 2
+    #
+    #    C1[I-2] = (N[1]-N[I]) * (LCP_square - RCP_square)
+    #    D1[I-2] = (N[1]-N[I]) * (LCP_square + RCP_square)
+
+
+    return C, D, C1, D1
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
