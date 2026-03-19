@@ -125,6 +125,36 @@ class PYSCF_TMP:
         self.xmol, self.contr_coeff = x2c.X2C(mf.mol).get_xmol()
 
 
+    def make_castype_rdm1s(self,wfn):
+
+        h2ev = self.hartree_to_ev
+        h2cm = self.hartree_to_inv_cm
+
+
+        print("\nSummary of SOC results for")
+
+
+        print("------------------------------------------------------------------------------------------------------------------")
+        print("  State    Degen.        E(total)            dE(a.u.)        dE(eV)      dE(nm)       dE(cm-1)      Osc Str.  ")
+        print("------------------------------------------------------------------------------------------------------------------")
+
+        e_gs = self.e_tot[0]
+        e_tot = self.e_tot
+
+        n_states = len(e_tot)
+
+        for p in range(n_states):
+            deg = 1
+            de = self.e_tot[p] - e_gs
+            de_ev = de * h2ev
+            de_cm = de * h2cm
+            if p == 0 or abs(de) < 1e-5:
+                print("%5d       %2d      %20.12f %14.8f %12.4f %12s %14.4f   %12s" % ((p+1), deg, e_tot[p], de, de_ev, " ", de_cm, " "))
+            else:
+                de_nm = 10000000 / de_cm
+                print("%5d       %2d      %20.12f %14.8f %12.4f %12.4f %14.4f   %12s" % ((p+1), deg, e_tot[p], de, de_ev, de_nm, de_cm, "  "))
+
+        print("----------------------------------------------------------------------------------------------------------------")
 
 
     
