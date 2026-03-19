@@ -99,6 +99,65 @@ class flag:
         return osc_total, dip_evec_soc
 
         
+class PYSCF_TMP:
+    def __init__(self,mf):
+
+        import prism.lib.logger as logger
+        self.stdout = mf.stdout
+        self.verbose = 4
+        log = logger.Logger(self.stdout, self.verbose)
+        self.log = log
+
+        # General info
+        self.e_tot = None
+        # Unit conversions
+        self.hartree_to_ev = 27.2113862459817
+        self.hartree_to_inv_cm = 219474.63136314
+        # Constants
+        from pyscf import lib
+        self.light_speed = lib.parameters.LIGHT_SPEED
+        self.g_free_elec = 2.002319
+
+        self.mo = None
+        self.nmo = None
+        self.mol = mf.mol
+        from pyscf.x2c import x2c
+        self.xmol, self.contr_coeff = x2c.X2C(mf.mol).get_xmol()
+
+
+
+
+    
+    def print_results(self):
+
+        h2ev = self.hartree_to_ev
+        h2cm = self.hartree_to_inv_cm
+
+
+        print("\nSummary of SOC results for")
+
+
+        print("------------------------------------------------------------------------------------------------------------------")
+        print("  State    Degen.        E(total)            dE(a.u.)        dE(eV)      dE(nm)       dE(cm-1)      Osc Str.  ")
+        print("------------------------------------------------------------------------------------------------------------------")
+
+        e_gs = self.e_tot[0]
+        e_tot = self.e_tot
+
+        n_states = len(e_tot)
+
+        for p in range(n_states):
+            deg = 1
+            de = self.e_tot[p] - e_gs
+            de_ev = de * h2ev
+            de_cm = de * h2cm
+            if p == 0 or abs(de) < 1e-5:
+                print("%5d       %2d      %20.12f %14.8f %12.4f %12s %14.4f   %12s" % ((p+1), deg, e_tot[p], de, de_ev, " ", de_cm, " "))
+            else:
+                de_nm = 10000000 / de_cm
+                print("%5d       %2d      %20.12f %14.8f %12.4f %12.4f %14.4f   %12s" % ((p+1), deg, e_tot[p], de, de_ev, de_nm, de_cm, "  "))
+
+        print("----------------------------------------------------------------------------------------------------------------")
 
 
 
