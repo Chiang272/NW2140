@@ -8,11 +8,11 @@ from pyscf.x2c import x2c
 import pyscf.dft.LebedevGrid
 from sympy.physics.quantum.cg import CG
 from pyscf.fci.direct_spin1 import trans_rdm1s
-from prism import qd_nevpt2
-from prism import nevpt2
+#from prism import qd_nevpt2
+#from prism import nevpt2
 import scipy
 
-def MCD(flag,interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin_type = 'charge'):
+def MCD(flag,interface,en_soc, evec_soc, rdm, S_total, I_total,origin_type = 'charge'):
     mf = interface.mf
     mo = interface.mo
     ncore = interface.ncore 
@@ -167,16 +167,25 @@ def MCD(flag,interface,en_soc, evec_soc, rdm, S_total, I_total,HSOC, H_sf,origin
 
 
     B_vec = np.array([1,0,0])
-    C,D,C1,D1 = MCD_vector(B_s,B_vec,T,en_soc,evec_soc,Mu,dip_evec_soc) #,m_LCP,m_RCP)
+    #C,D,C1,D1 = MCD_vector(B_s,B_vec,T,en_soc,evec_soc,Mu,dip_evec_soc) #,m_LCP,m_RCP)
+    #
+    #print("C=",C)
+    #print("D=",D)
+    #print("C/D=",C/D)
+    #
+    #print("C1=",C1)
+    #print("D1=",D1)
+    #print("@@@@@@@@@@@@@@")
+    C, D, C_xyz, D_xyz, en_ze_total  =MCD_vector_xyz(B_s,T,en_soc,evec_soc,Mu,dip_evec_soc)
 
-    print("C=",C)
-    print("D=",D)
-    print("C/D=",C/D)
+    print("\n")
+    for i in range(3):
+        print("coordinate=", i)
+        print("denze_"+str(i)+"=", (np.real(en_ze_total[i] - en_ze_total[i,0])) * 219474.63136314)
+        print("C_"+str(i)+"=",C_xyz[i])
+        print("\n")
 
-    print("C1=",C1)
-    print("D1=",D1)
-    print("@@@@@@@@@@@@@@")
-    C,D,C1,D1 =MCD_vector_xyz(B_s,T,en_soc,evec_soc,Mu,dip_evec_soc)
+
     print("C=",C )#*2/B_s)
     print("D=",D)
     #print("C/D=",C/D)
@@ -434,6 +443,10 @@ def MCD_vector_xyz(B_s,T,en_soc,evec_soc,Mu,dip_evec_soc):
     en_ze_y, evec_ze_y = E_ze(B_s * np.array([0,1,0]),en_soc,Mu)
     en_ze_z, evec_ze_z = E_ze(B_s * np.array([0,0,1]),en_soc,Mu)
 
+    en_ze_total = np.zeros((3,len(en_soc)))
+    en_ze_total[0] = en_ze_x
+    en_ze_total[1] = en_ze_y
+    en_ze_total[2] = en_ze_z
 
     #Transfer evec_ze back in spinfree basis
     #evec_ze_sfbasis_x = evec_soc @ evec_ze_x
@@ -473,6 +486,11 @@ def MCD_vector_xyz(B_s,T,en_soc,evec_soc,Mu,dip_evec_soc):
 
     C = np.zeros(n_micro_states-1,dtype='complex')
     D = np.zeros(n_micro_states-1,dtype='complex')
+
+    C_xyz = np.zeros((3,n_micro_states-1),dtype='complex')
+    D_xyz = np.zeros((3,n_micro_states-1),dtype='complex')
+
+
     for I in range(n_micro_states-1):
         I += 1
 
@@ -482,17 +500,26 @@ def MCD_vector_xyz(B_s,T,en_soc,evec_soc,Mu,dip_evec_soc):
         C[I-1] += (N[0]-N[I]) * (LCP_square - RCP_square)/3
         D[I-1] += (N[0]-N[I]) * (LCP_square + RCP_square)/3
 
+        C_xyz[0,I-1] += (N[0]-N[I]) * (LCP_square - RCP_square)
+        D_xyz[0,I-1] += (N[0]-N[I]) * (LCP_square + RCP_square)
+
         #####Y
         LCP_square = np.conj(m_LCP_ze_y[0,I])  * m_LCP_ze_y[0,I]
         RCP_square = np.conj(m_RCP_ze_y[0,I])  * m_RCP_ze_y[0,I]
         C[I-1] += (N[0]-N[I]) * (LCP_square - RCP_square)/3
         D[I-1] += (N[0]-N[I]) * (LCP_square + RCP_square)/3
 
+        C_xyz[1,I-1] += (N[0]-N[I]) * (LCP_square - RCP_square)
+        D_xyz[1,I-1] += (N[0]-N[I]) * (LCP_square + RCP_square)
+
         #####Z
         LCP_square = np.conj(m_LCP_ze_z[0,I])  * m_LCP_ze_z[0,I]
         RCP_square = np.conj(m_RCP_ze_z[0,I])  * m_RCP_ze_z[0,I]
         C[I-1] += (N[0]-N[I]) * (LCP_square - RCP_square)/3
         D[I-1] += (N[0]-N[I]) * (LCP_square + RCP_square)/3
+
+        C_xyz[2,I-1] += (N[0]-N[I]) * (LCP_square - RCP_square)
+        D_xyz[2,I-1] += (N[0]-N[I]) * (LCP_square + RCP_square)
 
     C1 = np.zeros(n_micro_states-2)
     D1 = np.zeros(n_micro_states-2)
@@ -505,7 +532,7 @@ def MCD_vector_xyz(B_s,T,en_soc,evec_soc,Mu,dip_evec_soc):
     #    D1[I-2] = (N[1]-N[I]) * (LCP_square + RCP_square)
 
 
-    return C, D, C1, D1
+    return C, D, C_xyz, D_xyz, en_ze_total 
 
 
 
