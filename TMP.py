@@ -2,6 +2,8 @@ import sys
 import os
 import numpy as np
 
+np.set_printoptions(threshold=np.inf, linewidth=200)
+
 class flag:
 
     def __init__(self):
@@ -221,6 +223,7 @@ class PYSCF_ADC:
         self.nmo = mf.mo_coeff.shape[1]
         self.mo = None   
         self.mol = mf.mol
+        self.mf = mf
 
         #ADC information
         self.adc = adc
@@ -236,14 +239,14 @@ class PYSCF_ADC:
         self.nmo = self.nmo_a
         self.mo = (self.mo_b + self.mo_b )/2
 
-        adc.method_type.lower()
-        if adc.method_type == "ea" :
-            print("使用ea")
+        self.method_type = adc.method_type.lower()
+        if self.method_type == "ea" :
+            print("Importing uadc_ea...")
             from pyscf.adc import uadc_ea
             self.make_rdm1_eigenvectors = uadc_ea.make_rdm1_eigenvectors
-        elif adc.method_type == "ip" :
+        elif self.method_type == "ip" :
             from pyscf.adc import uadc_ip
-            print("使用ip")
+            print("Importing uadc_ip...")
             self.make_rdm1_eigenvectors = uadc_ip.make_rdm1_eigenvectors
 
         #Calculating result
@@ -264,8 +267,13 @@ class PYSCF_ADC:
         
         for i in range(n_state):
             for j in range(n_state):
-                rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,i], U[:,j])
-                rdm_aa[i,j] = rdm1_a
+                if self.method_type == "ea" :
+                    rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,i], U[:,j])
+                elif self.method_type == 'ip':
+                    #print("Tranpose ip RDM...!?")
+                    rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,j], U[:,i])
+                
+                rdm_aa[i,j] = rdm1_a    
                 rdm_bb[i,j] = rdm1_b
 
         rdm_aabb[0] += rdm_aa
@@ -279,17 +287,104 @@ class PYSCF_ADC:
                 rdm_sz = 1/2 * ( rdm_aabb[0,I,J] - rdm_aabb[1,I,J] )
                 sz = np.trace(rdm_sz)
                 Ms[I,J] = sz
-
+        print("Ms=")
+        print(Ms)
+        print("#######")
         sz_en, sz_evec = np.linalg.eigh(Ms)
+        print("sz_evec=")
+        print(sz_evec)
         print("sz_en=")
         print(sz_en)
 
         self.rdm_aabb_sz = np.einsum('ai,KibIJ,bj->KajIJ',np.conj(sz_evec).T , rdm_aabb , sz_evec)
 
+        E_sz = np.einsum('ai,ib,bj->aj',np.conj(sz_evec).T , np.diag(self.E) , sz_evec)
+        print("!!!!!")
+        print(E_sz)
+        print("!!!!")
+        self.E = np.diagonal(E_sz)
+        print("E_sz=",self.E)
+
+        deg_list = self.degeneracy_list(self.E)
+
+
         return self.rdm_aabb_sz
     
-    def get_sf_ref(self):
 
+    def make_rdm1s_ms_2(self):
+        #TO DO: make sure nmo_b is always equal nmo_a
+        n_state = self.n_state
+        nmo_a = self.nmo_a
+        nmo_b = self.nmo_b
+        U = self.U
+
+        rdm_aabb = np.zeros((2, n_state, n_state, nmo_b, nmo_b))
+        rdm_aa = np.zeros((n_state,n_state,nmo_a,nmo_a))
+        rdm_bb = np.zeros((n_state,n_state,nmo_b,nmo_b))
+        
+        for i in range(n_state):
+            for j in range(n_state):
+                if self.method_type == "ea" :
+                    rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,i], U[:,j])
+                elif self.method_type == 'ip':
+                    #print("Tranpose ip RDM...!?")
+                    rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,j], U[:,i])
+                
+                rdm_aa[i,j] = rdm1_a    
+                rdm_bb[i,j] = rdm1_b
+
+        rdm_aabb[0] += rdm_aa
+        rdm_aabb[1] += rdm_bb
+
+
+        deg_list = self.degeneracy_list(self.E)
+
+        print("deg_list=",deg_list)
+
+        #Calculating ms by using rdm_aabb
+        Sz_en_tot = np.zeros(n_state)
+        Sz_evec_total = np.zeros((n_state,n_state))
+        for K in range(len(deg_list)):
+            print("K=",K)
+            I = int(np.sum(deg_list[0:K]))
+            J = I + deg_list[K]
+
+
+            Ms=np.zeros((deg_list[K],deg_list[K]))
+            for i in range(deg_list[K]):
+                for j in range(deg_list[K]):
+                    a = I + i 
+                    b = I + j
+                    rdm_sz = 1/2 * ( rdm_aabb[0,a,b] - rdm_aabb[1,a,b] )
+                    sz = np.trace(rdm_sz)
+                    Ms[i,j] = sz
+            print("Ms=")
+            print(Ms)
+            sz_en, sz_evec = np.linalg.eigh(Ms)
+
+            
+            Sz_evec_total[I:J,I:J] = sz_evec
+            Sz_en_tot[I:J] = sz_en
+            #rdm_aabb = np.einsum('ai,KibIJ,bj->KajIJ',np.conj(Sz_evec_total).T , rdm_aabb , Sz_evec_total)
+
+        self.rdm_aabb_sz = rdm_aabb
+        print("sz_en_tot=")
+        print(Sz_en_tot)
+        print("Sz_evec_total=")
+        print(Sz_evec_total)
+
+        self.rdm_aabb_sz = np.einsum('ai,KibIJ,bj->KajIJ',np.conj(Sz_evec_total).T , rdm_aabb , Sz_evec_total)
+
+  
+
+
+
+
+        return self.rdm_aabb_sz
+    
+
+    def get_sf_ref(self):
+        print("Employ get_sf_ref...")
         n_state = self.n_state
         rdm_aabb_sz = self.rdm_aabb_sz
         E = self.E
@@ -301,35 +396,73 @@ class PYSCF_ADC:
                 rdm_sz = 1/2 * ( rdm_aabb_sz[0,I,J] - rdm_aabb_sz[1,I,J] )
                 sz = np.trace(rdm_sz)
                 Ms[I,J] = sz
+        print(Ms)
 
         if np.all(Ms == np.diag(np.diagonal(Ms))):
             print("Warnning: Ms may not be diag")
 
         sz = np.diagonal(Ms)
+        sz = sz.tolist()
+        sz = [round(elem,2) for elem in sz ]
 
-        n_state_ref = 1
-        for i in range(n_state-1):
-            if (np.abs(sz[i+1]-sz[0])) < 1e-5:
-                n_state_ref += 1
-            else:
-                break
+        ms_ref = np.max(sz)
+        ref_index = []
+        for i in range(n_state):
+            if (np.abs(sz[i]-ms_ref)) < 1e-5:
+                ref_index.append(i)
+        
+        n_state_ref = len(ref_index)
+  
+        rdm_aabb_ref = np.zeros((2,n_state_ref, n_state_ref, len(rdm_aabb_sz[0,0,0]),len(rdm_aabb_sz[0,0,0])))
+        E_ref = []
+        Sz_ref = []
+        E = E.tolist()
+        for i in range(n_state_ref):
+            I = ref_index[i]
+            E_ref.append(E[I])
+            Sz_ref.append(sz[I])
 
-        rdm_aabb_ref = rdm_aabb_sz[:,0:n_state_ref,0:n_state_ref]
-        Sz_ref = np.round(sz[0:n_state_ref],1)
-        Sz_ref = [round(elem,2) for elem in Sz_ref ]
-        E_ref=E[0:n_state_ref]
 
-        #rdm_aabb_ref = rdm_aabb_sz[:,n_state_ref:n_state,n_state_ref:n_state]
-        #Sz_ref = np.round(sz[n_state_ref:n_state],1)
+            for j in range(n_state_ref):
+                J = ref_index[j]
+                rdm_aabb_ref[:,i,j] += rdm_aabb_sz[:,I,J]
+
+        #rdm_aabb_ref = rdm_aabb_sz[:,0:n_state_ref,0:n_state_ref]
+        #Sz_ref = sz[0:n_state_ref].tolist()
         #Sz_ref = [round(elem,2) for elem in Sz_ref ]
-        #E_ref=E[n_state_ref:n_state]
+        #E_ref=E[0:n_state_ref]
+
+        #n_state_noref = n_state - n_state_ref
+        #rdm_aabb_ref = rdm_aabb_sz[:,n_state_noref:n_state,n_state_noref:n_state]
+        #Sz_ref = sz[n_state_noref:n_state].tolist()
+        #Sz_ref = [round(elem,2) for elem in Sz_ref ]
+        #E_ref=E[n_state_noref:n_state]
 
 
-        S_ref = np.ones(n_state_ref) * round((spin+1)/2 , 2) 
+        S_ref = np.ones(len(Sz_ref)) * round((spin+1)/2 , 2) 
+        S_ref = S_ref.tolist()
+
+        print("Sz_ref=",Sz_ref)
+        print("E_ref=",E_ref)
 
         return E_ref, rdm_aabb_ref, S_ref, Sz_ref
 
 
+    def degeneracy_list(self,en):
+
+        deg = []
+        count2, total_deg = 0,0
+        for count1 in range(len(en)):
+            if (en[count1] - en[count2] < 1e-5):
+                total_deg +=1
+            else:
+                deg.append(total_deg)
+                total_deg = 1
+                count2 = count1
+        if (total_deg >=1):
+            deg.append(total_deg)
+
+        return deg
 
 
 
