@@ -13,8 +13,7 @@ def state_interaction_soc(interface, en, rdm_aabb, S, ms, soc = "breit-pauli", v
     interface.log.info("Performing state-interaction spin–orbit coupling calculation within spin-free framework...")
     nmo = interface.nmo
     mo = interface.mo
-    mo_a = interface.mo_a
-    mo_b = interface.mo_b
+
 
     nstate = len(en)
 
@@ -44,12 +43,12 @@ def state_interaction_soc(interface, en, rdm_aabb, S, ms, soc = "breit-pauli", v
                 rdm_wigner[I,J] = T_z       
             
     # Get SOC integrals:
-    rdm1mo = np.zeros((nmo,nmo))
+    rdm1ao_tmp = np.zeros((nmo,nmo))
     for I in range(nstate):
-        rdm_aa_ao = np.einsum('ai,ib,bj->aj',mo_a,rdm_aabb[0,I,I],mo_a.T)
-        rdm_bb_ao = np.einsum('ai,ib,bj->aj',mo_b,rdm_aabb[1,I,I],mo_b.T)
-        rdm1mo += (rdm_aa_ao + rdm_bb_ao) / nstate
-    rdm1ao =  rdm1mo #np.einsum('ai,ib,bj->aj',mo,rdm1mo,mo.T) 
+        rdm_aa_ao = np.einsum('ai,ib,bj->aj',mo,rdm_aabb[0,I,I],mo.T)
+        rdm_bb_ao = np.einsum('ai,ib,bj->aj',mo,rdm_aabb[1,I,I],mo.T)
+        rdm1ao_tmp += (rdm_aa_ao + rdm_bb_ao) / nstate
+    rdm1ao =  rdm1ao_tmp #np.einsum('ai,ib,bj->aj',mo,rdm1mo,mo.T) 
 
     import prism.libsoc.general_somf 
     h_soc = prism.libsoc.general_somf.get_soc_integrals(interface, soc, rdm1ao)

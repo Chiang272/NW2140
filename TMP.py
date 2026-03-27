@@ -237,7 +237,7 @@ class PYSCF_ADC:
 
         #To DO:
         self.nmo = self.nmo_a
-        self.mo = (self.mo_b + self.mo_b )/2
+        self.mo = self.mo_a
 
         self.method_type = adc.method_type.lower()
         if self.method_type == "ea" :
@@ -316,6 +316,9 @@ class PYSCF_ADC:
         n_state = self.n_state
         nmo_a = self.nmo_a
         nmo_b = self.nmo_b
+        mo_a = self.mo_a
+        mo_b = self.mo_b
+        ovlp = self.mol.intor('cint1e_ovlp_sph')
         U = self.U
 
         rdm_aabb = np.zeros((2, n_state, n_state, nmo_b, nmo_b))
@@ -333,8 +336,18 @@ class PYSCF_ADC:
                 rdm_aa[i,j] = rdm1_a    
                 rdm_bb[i,j] = rdm1_b
 
+
+        #Transform rdm_bb in mo_a basis
+        print("Transform rdm_bb in mo_a basis")
+        rdm_bb_ao = np.einsum('ai,IJib,bj->IJaj',mo_b,rdm_bb,mo_b.T)
+        CTS = mo_a.T @ ovlp
+        SC =  ovlp @ mo_a
+        rdm_bb_mo_a = np.einsum('ai,IJib,bj->IJaj',CTS, rdm_bb_ao ,SC)
+
         rdm_aabb[0] += rdm_aa
-        rdm_aabb[1] += rdm_bb
+        rdm_aabb[1] += rdm_bb_mo_a
+        self.mo_b = mo_a
+        self.mo = mo_a
 
 
         deg_list = self.degeneracy_list(self.E)
@@ -345,7 +358,6 @@ class PYSCF_ADC:
         Sz_en_tot = np.zeros(n_state)
         Sz_evec_total = np.zeros((n_state,n_state))
         for K in range(len(deg_list)):
-            print("K=",K)
             I = int(np.sum(deg_list[0:K]))
             J = I + deg_list[K]
 
@@ -358,8 +370,7 @@ class PYSCF_ADC:
                     rdm_sz = 1/2 * ( rdm_aabb[0,a,b] - rdm_aabb[1,a,b] )
                     sz = np.trace(rdm_sz)
                     Ms[i,j] = sz
-            print("Ms=")
-            print(Ms)
+
             sz_en, sz_evec = np.linalg.eigh(Ms)
 
             
@@ -375,6 +386,9 @@ class PYSCF_ADC:
 
         self.rdm_aabb_sz = np.einsum('ai,KibIJ,bj->KajIJ',np.conj(Sz_evec_total).T , rdm_aabb , Sz_evec_total)
 
+        E_new = np.einsum('ai,ib,bj->aj',np.conj(Sz_evec_total).T , np.diag(self.E) , Sz_evec_total)
+        print("Make sure E:")
+        print(E_new)
   
 
 
@@ -405,6 +419,7 @@ class PYSCF_ADC:
         sz = sz.tolist()
         sz = [round(elem,2) for elem in sz ]
 
+        #Choice ms as maxmium
         ms_ref = np.max(sz)
         ref_index = []
         for i in range(n_state):
@@ -421,7 +436,6 @@ class PYSCF_ADC:
             I = ref_index[i]
             E_ref.append(E[I])
             Sz_ref.append(sz[I])
-
 
             for j in range(n_state_ref):
                 J = ref_index[j]
