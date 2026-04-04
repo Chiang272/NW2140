@@ -204,6 +204,8 @@ class PYSCF_ADC:
         self.verbose = 4
         log = logger.Logger(self.stdout, self.verbose)
         self.log = log
+        from pyscf.tools import molden
+        self.molden = molden
 
         # General info
         self.e_tot = None
@@ -232,10 +234,15 @@ class PYSCF_ADC:
         self.E = E
         self.P = P
         self.n_state = len(U[0])
+        self.nocc_a = adc.nocc_a
+        self.nocc_b = adc.nocc_b
+        self.nvir_a = adc.nvir_a
+        self.nvir_b = adc.nvir_b
         self.nmo_a = adc.nocc_a + adc.nvir_a
         self.nmo_b = adc.nocc_b + adc.nvir_b
         self.mo_a = adc.mo_coeff[0]
         self.mo_b = adc.mo_coeff[1]
+        self.ncvs = adc.ncvs
 
         #To DO:
         self.nmo = self.nmo_a
@@ -251,17 +258,197 @@ class PYSCF_ADC:
             from pyscf.adc import uadc_ip
             print("Importing uadc_ip...")
             self.make_rdm1_eigenvectors = uadc_ip.make_rdm1_eigenvectors
-
         elif self.method_type == "ee":
             from pyscf.adc import uadc_ee
             print("Importing uadc_ee...")
             self.make_rdm1_eigenvectors = uadc_ee.make_rdm1_eigenvectors
 
+        if self.ncvs:
+            print("Importing uadc_ip_cvs instead of uadc_ip...")
+            from pyscf.adc import uadc_ip_cvs
+            self.make_rdm1_eigenvectors = uadc_ip_cvs.make_rdm1_eigenvectors
+
         #Calculating result
         self.rdm_aabb_sz = None
         self.e_tot = None
         self.S_total = None
+
+
+    def make_rdm1s_ref(self,R):
+        nmo_a = self.nmo_a
+        nmo_b = self.nmo_b
+        nocc_a = self.nocc_a
+        nocc_b = self.nocc_b
+        nvir_a = self.nvir_a
+        nvir_b = self.nvir_b
+
+        n_singles_a = nocc_a * nvir_a
+        n_singles_b = nocc_b * nvir_b
         
+        s_aa = 0
+        f_aa = n_singles_a
+        s_bb = f_aa
+        f_bb = s_bb + n_singles_b
+
+        rdm1_a  = np.zeros((nmo_a,nmo_a))
+        rdm1_b  = np.zeros((nmo_b,nmo_b))
+
+        R_aa = R[s_aa:f_aa].reshape(nocc_a, nvir_a)
+        R_bb = R[s_bb:f_bb].reshape(nocc_b, nvir_b)
+        
+        #print("R_aa=")
+        #print(R_aa)
+
+        #print("R_bb=")
+        #print(R_bb)
+
+
+        rdm1_a[ 0:nocc_a, nocc_a:nocc_a+nvir_a] += R_aa
+        #rdm1_a += rdm1_a.T
+
+        rdm1_b[ 0:nocc_b, nocc_b:nocc_b+nvir_b] += R_bb
+        #rdm1_b += rdm1_b.T
+
+        return rdm1_a, rdm1_b
+
+        
+    def make_rdm1s_ms_ee(self):
+        #TO DO: make sure nmo_b is always equal nmo_a
+        n_state = self.n_state
+        n_state += 1
+        nmo_a = self.nmo_a
+        nmo_b = self.nmo_b
+        mo_a = self.mo_a
+        mo_b = self.mo_b
+        nocc_a = self.nocc_a
+        nocc_b = self.nocc_b
+        nvir_a = self.nvir_a
+        nvir_b = self.nvir_b
+        ovlp = self.mol.intor('cint1e_ovlp_sph')
+        U = self.U
+        P = self.P
+        if self.E[0] > 0.01:
+            self.E = np.insert(self.E, 0, 0)
+        else:
+            print("Asume E_ref = lowest ADC energy ")
+            E_g = self.E[0]
+            self.E = np.insert(self.E, 0, E_g)
+        spin = self.mol.spin
+
+
+
+        #get S quantum number:
+        from pyscf.adc import uadc_ee
+        spin_square, evec_ne = uadc_ee.get_spin_square(self.adc)
+        S_old_total = (-1 + ( 1 + 4*spin_square)**(1/2) ) /2 
+        
+        #Include reference state
+        # TO DO: Find real ref Spin from mf object 
+        S_old_total = np.insert(S_old_total, 0, S_old_total[0])
+        print("S_old_total=")
+        print(S_old_total)
+
+
+        # Calculate Full RDM
+        rdm_aabb = np.zeros((2, n_state, n_state, nmo_b, nmo_b))
+        rdm_aa = np.zeros((n_state,n_state,nmo_a,nmo_a))
+        rdm_bb = np.zeros((n_state,n_state,nmo_b,nmo_b))
+
+        #Compute ref RDM
+        rdm_aa[0,0,:nocc_a,:nocc_a] += np.eye(nocc_a)
+        rdm_bb[0,0,:nocc_b,:nocc_b] += np.eye(nocc_b)
+
+        for i in range(n_state-1):
+            rdm1_a, rdm1_b = self.make_rdm1s_ref(U[:,i])
+            rdm_aa[0,i+1] = rdm1_a
+            rdm_bb[0,i+1] = rdm1_b
+
+            rdm_aa[i+1,0] = rdm1_a.T
+            rdm_bb[i+1,0] = rdm1_b.T
+
+        for i in range(n_state-1):
+            for j in range(n_state-1):
+                rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,i], U[:,j])
+                rdm_aa[i+1,j+1] = rdm1_a    
+                rdm_bb[i+1,j+1] = rdm1_b
+
+
+        #Transform rdm_bb in mo_a basis
+        print("Transform rdm_bb in mo_a basis")
+        rdm_bb_ao = np.einsum('ai,IJib,bj->IJaj',mo_b,rdm_bb,mo_b.T)
+        CTS = mo_a.T @ ovlp
+        SC =  ovlp @ mo_a
+        rdm_bb_mo_a = np.einsum('ai,IJib,bj->IJaj',CTS, rdm_bb_ao ,SC)
+
+        rdm_aabb[0] += rdm_aa
+        rdm_aabb[1] += rdm_bb_mo_a
+        self.mo_b = mo_a
+        self.mo = mo_a
+
+        #For ee add ref state energy
+        deg_list = self.degeneracy_list(self.E)
+
+        print("deg_list=",deg_list)
+
+        #Calculating ms by using rdm_aabb
+        Sz_en_tot = np.zeros(n_state)
+        Sz_evec_total = np.zeros((n_state,n_state))
+
+        Ms_total = np.zeros((n_state,n_state))
+        for I in range(n_state):
+            for J in range(n_state):
+                rdm_sz = 1/2 * ( rdm_aabb[0,I,J] - rdm_aabb[1,I,J] )
+                sz = np.trace(rdm_sz)
+                Ms_total[I,J] = sz
+
+        for K in range(len(deg_list)):
+            I = int(np.sum(deg_list[0:K]))
+            J = I + deg_list[K]
+            #Ms=np.zeros((deg_list[K],deg_list[K]))
+            #for i in range(deg_list[K]):
+            #    for j in range(deg_list[K]):
+            #        a = I + i 
+            #        b = I + j
+            #        rdm_sz = 1/2 * ( rdm_aabb[0,a,b] - rdm_aabb[1,a,b] )
+            #        sz = np.trace(rdm_sz)
+            #        Ms[i,j] = sz
+            Ms = Ms_total[ I:J , I:J ]
+
+            sz_en, sz_evec = np.linalg.eigh(Ms)
+
+            
+            Sz_evec_total[I:J,I:J] = sz_evec
+
+            Sz_en_tot[I:J] = sz_en
+            #rdm_aabb = np.einsum('ai,KibIJ,bj->KajIJ',np.conj(Sz_evec_total).T , rdm_aabb , Sz_evec_total)
+
+        self.rdm_aabb_sz = rdm_aabb
+        print("sz_en_tot=")
+        print(Sz_en_tot)
+
+        print("Ms_total=")
+        print(Ms_total)
+
+        print("Sz_evec_total=")
+        print(Sz_evec_total)
+
+        self.rdm_aabb_sz = np.einsum('ai,KibIJ,bj->KajIJ',np.conj(Sz_evec_total).T , rdm_aabb , Sz_evec_total)
+
+        S_total = np.einsum('ai,ib,bj->aj',np.conj(Sz_evec_total).T , np.diag(S_old_total) , Sz_evec_total)
+        print("Make sure S_total:")
+        print(S_total)
+        self.S_total = np.diagonal(S_total)
+
+        E_new = np.einsum('ai,ib,bj->aj',np.conj(Sz_evec_total).T , np.diag(self.E) , Sz_evec_total)
+        print("Make sure E:")
+        print(E_new)
+  
+
+
+
+
+        return self.rdm_aabb_sz
+
     
     def make_rdm1s_ms_2(self):
         #TO DO: make sure nmo_b is always equal nmo_a
@@ -286,13 +473,15 @@ class PYSCF_ADC:
             S_old_total = (-1 + ( 1 + 4*spin_square)**(1/2) ) /2 
         else:
             if self.method_type == "ea" :
-                S_old = round((spin+1)/2 , 2) 
-                #S_old = 1/2
+                if spin == 0:
+                    S_old = round((spin+1)/2 , 2) 
+                else:
+                    S_old = round((spin-1)/2 , 2) 
             if self.method_type == "ip" :
                 S_old = round(np.abs((spin-1)/2) ,2) 
 
             for i in range(n_state):
-                if P[i] > 0.8:
+                if P[i] > 0.5:
                     S_old_total[i] = S_old
                 else:
                     S_old_total[i] = S_old + 1
@@ -304,13 +493,16 @@ class PYSCF_ADC:
         rdm_bb = np.zeros((n_state,n_state,nmo_b,nmo_b))
         for i in range(n_state):
             for j in range(n_state):
-                if self.method_type == "ea" :
+                if self.ncvs:
                     rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,i], U[:,j])
-                elif self.method_type == "ee" :
-                    rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,i], U[:,j])
-                elif self.method_type == 'ip':
-                    #print("Tranpose ip RDM...!?")
-                    rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,j], U[:,i])
+                else:
+                    if self.method_type == "ea" :
+                        rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,i], U[:,j])
+                    elif self.method_type == "ee" :
+                        rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,i], U[:,j])
+                    elif self.method_type == 'ip':
+                        #print("Tranpose ip RDM...!?")
+                        rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,j], U[:,i])
 
                 
                 rdm_aa[i,j] = rdm1_a    
@@ -396,9 +588,9 @@ class PYSCF_ADC:
 
     def get_sf_ref(self):
         print("Employ get_sf_ref...")
-        n_state = self.n_state
         rdm_aabb_sz = self.rdm_aabb_sz
         E = self.E
+        n_state = len(E)
         S_total = self.S_total
 
         Ms=np.zeros((n_state,n_state))
@@ -513,6 +705,39 @@ class PYSCF_ADC:
                 print("%5d       %2d      %20.12f %14.8f %12.4f %12.4f %14.4f   %12s" % ((p+1), deg, e_tot[p], de, de_ev, de_nm, de_cm, "  "))
 
         print("----------------------------------------------------------------------------------------------------------------")
+
+
+    def print_results_ref(self):
+
+        h2ev = self.hartree_to_ev
+        h2cm = self.hartree_to_inv_cm
+
+
+        print("\nSummary of SOC results for")
+
+
+        print("------------------------------------------------------------------------------------------------------------------")
+        print("  State    Degen.        E(total)             E(a.u.)         E(eV)         E(nm)       E(cm-1)        Osc Str.  ")
+        print("------------------------------------------------------------------------------------------------------------------")
+
+        e_gs = self.e_tot[0]
+        e_tot = self.e_tot
+
+        n_states = len(e_tot)
+
+        for p in range(n_states):
+            deg = 1
+            de = self.e_tot[p] 
+            de_ev = de * h2ev
+            de_cm = de * h2cm
+            if p == 0 or abs(de) < 1e-5:
+                print("%5d       %2d      %20.12f %14.8f %12.4f %12s %14.4f   %12s" % ((p+1), deg, e_tot[p], de, de_ev, " ", de_cm, " "))
+            else:
+                de_nm = 10000000 / de_cm
+                print("%5d       %2d      %20.12f %14.8f %12.4f %12.4f %14.4f   %12s" % ((p+1), deg, e_tot[p], de, de_ev, de_nm, de_cm, "  "))
+
+        print("----------------------------------------------------------------------------------------------------------------")
+
 
 
 
