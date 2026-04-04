@@ -382,7 +382,7 @@ class PYSCF_ADC:
     
     def make_rdm1s_general(self):
         #TO DO: make sure nmo_b is always equal nmo_a
-        n_state = self.n_state
+        n_state = len(self.E)
         nmo_a = self.nmo_a
         nmo_b = self.nmo_b
         mo_a = self.mo_a
@@ -504,6 +504,7 @@ class PYSCF_ADC:
         print(E_new)
         E_new = np.diagonal(E_new)
         if np.allclose(E_old_total, E_new):
+            print("Energy is same after rotation")
             self.E = E_new
         else:
             raise Exception("E_new change energy")
