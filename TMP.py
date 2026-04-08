@@ -381,7 +381,7 @@ class PYSCF_ADC:
         
         #Include reference state
         # TO DO: Find real ref Spin from mf object 
-        S_old_total = np.insert(S_old_total, 0, S_old_total[0])
+        S_old_total = np.insert(S_old_total, 0, spin*0.5)
         print("S_old_total=")
         print(S_old_total)
         self.S_total = S_old_total
