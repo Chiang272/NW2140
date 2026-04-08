@@ -317,6 +317,7 @@ class PYSCF_ADC:
         ovlp = self.mol.intor('cint1e_ovlp_sph')
         U = self.U
         P = self.P
+        X = self.X
         if self.E[0] > 0.01:
             self.E = np.insert(self.E, 0, 0)
         else:
@@ -349,8 +350,10 @@ class PYSCF_ADC:
         rdm_aa[0,0,:nocc_a,:nocc_a] += np.eye(nocc_a)
         rdm_bb[0,0,:nocc_b,:nocc_b] += np.eye(nocc_b)
 
-        for i in range(n_state-1):
-            rdm1_a, rdm1_b = self.make_ref_rdm1s_ee(U[:,i])
+        for i in range(n_state-1):   
+            #rdm1_a, rdm1_b = self.make_ref_rdm1s_ee(U[:,i])
+            rdm1_a = X[0][i]
+            rdm1_b = X[1][i]
             rdm_aa[0,i+1] = rdm1_a
             rdm_bb[0,i+1] = rdm1_b
 
