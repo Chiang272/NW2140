@@ -267,10 +267,56 @@ class PYSCF_ADC:
                 print("Importing uadc_ee...")
                 self.make_rdm1_eigenvectors = uadc_ee.make_rdm1_eigenvectors
 
+        #flag
+        if self.method_type == "ee":
+            self.add_ref_ee = True
+        else:
+            self.add_ref_ee = False
+        self.soc = "bp"
+        self.gtensor = False
+        self.origin_type = 'charge'
+        self.target_index = 1
+
         #Calculating result
         self.rdm_aabb = None
         self.e_tot = None
         self.S_total = None
+        self.properties = {}  
+
+    
+    def kernel(self):
+        print("Collect necessary information for SOC")
+        if self.add_ref_ee is True:
+            print("employ make_rdm1s_ee")
+            self.make_rdm1s_ee()
+        else:
+            print("employ make_rdm1s_general")
+            self.make_rdm1s_general()
+
+        self.rotate_rdm1s_to_ms()
+
+        E_ref, rdm_aabb_ref, S_ref, Sz_ref = self.get_sf_ref()
+        import prism.libsoc.general_somf
+        en_soc, evec_soc = prism.libsoc.general_somf.state_interaction_soc(self, E_ref, rdm_aabb_ref, S_ref, Sz_ref,soc=self.soc)
+
+        self.e_tot = en_soc
+        self.print_results()
+        if self.gtensor is True:
+            import prism.libsoc.magnetic
+            rdm_sf = rdm_aabb_ref[0] + rdm_aabb_ref[1]
+            Mu_sf = prism.libsoc.magnetic.mag_dip(self,rdm_sf,S_ref, origin_type = self.origin_type)
+            Mu = np.einsum('ai,kib,bj->kaj',np.conj(evec_soc).T, Mu_sf, evec_soc)
+            G_sq_en, G_evec = prism.libsoc.magnetic.gtensor(self, S_ref, Mu, target_index = self.target_index)
+
+            ge = self.g_free_elec
+            print("\nMagnetic g-factors (ge = %s):" % ge)
+            print("%14.6f, %14.6f, %14.6f" % (G_sq_en[0], G_sq_en[1], G_sq_en[2]))
+            print("%14.6f, %14.6f, %14.6f (g-shift)" % (G_sq_en[0] - ge, G_sq_en[1] - ge, G_sq_en[2] - ge))
+            print("%14.3f, %14.3f, %14.3f (g-shift, ppt)" % (1000 * (G_sq_en[0] - ge), 1000 * (G_sq_en[1] - ge), 1000 * (G_sq_en[2] - ge)))
+            self.properties["g-factors"] = G_sq_en
+        print("end")
+        
+        return en_soc, self.properties
 
 
     def make_ref_rdm1s_ee(self,R):
