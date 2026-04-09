@@ -272,6 +272,7 @@ class PYSCF_ADC:
             self.add_ref_ee = True
         else:
             self.add_ref_ee = False
+        self.use_P = True
         self.soc = "bp"
         self.gtensor = False
         self.origin_type = 'charge'
@@ -300,7 +301,9 @@ class PYSCF_ADC:
         en_soc, evec_soc = prism.libsoc.general_somf.state_interaction_soc(self, E_ref, rdm_aabb_ref, S_ref, Sz_ref,soc=self.soc)
 
         self.e_tot = en_soc
+        self.print_results_ref()
         self.print_results()
+
         if self.gtensor is True:
             import prism.libsoc.magnetic
             rdm_sf = rdm_aabb_ref[0] + rdm_aabb_ref[1]
@@ -317,34 +320,6 @@ class PYSCF_ADC:
         print("end")
         
         return en_soc, self.properties
-
-
-    #def make_ref_rdm1s_ee(self,R):
-    #    nmo_a = self.nmo_a
-    #    nmo_b = self.nmo_b
-    #    nocc_a = self.nocc_a
-    #    nocc_b = self.nocc_b
-    #    nvir_a = self.nvir_a
-    #    nvir_b = self.nvir_b
-    #
-    #    n_singles_a = nocc_a * nvir_a
-    #    n_singles_b = nocc_b * nvir_b
-    #    
-    #    s_aa = 0
-    #    f_aa = n_singles_a
-    #    s_bb = f_aa
-    #    f_bb = s_bb + n_singles_b
-    #
-    #    rdm1_a  = np.zeros((nmo_a,nmo_a))
-    #    rdm1_b  = np.zeros((nmo_b,nmo_b))
-    #
-    #    R_aa = R[s_aa:f_aa].reshape(nocc_a, nvir_a)
-    #    R_bb = R[s_bb:f_bb].reshape(nocc_b, nvir_b)
-    #    
-    #    rdm1_a[ 0:nocc_a, nocc_a:nocc_a+nvir_a] += R_aa
-    #    rdm1_b[ 0:nocc_b, nocc_b:nocc_b+nvir_b] += R_bb
-    #
-    #    return rdm1_a, rdm1_b
 
         
     def make_rdm1s_ee(self):
@@ -453,32 +428,6 @@ class PYSCF_ADC:
         spin = self.mol.spin
 
 
-        #get S quantum number:
-        S_old_total = np.zeros(n_state)
-        if self.method_type == "ee":
-            from pyscf.adc import uadc_ee
-            spin_square, evec_ne = uadc_ee.get_spin_square(self.adc)
-            S_old_total = (-1 + ( 1 + 4*spin_square)**(1/2) ) /2 
-        else:
-            if self.method_type == "ea" :
-                if spin == 0:
-                    S_old = round((spin+1)/2 , 2) 
-                else:
-                    #if unpair electon larger than zeoro, ea will add beta electron?
-                    S_old = round((spin-1)/2 , 2) 
-            if self.method_type == "ip" :
-                S_old = round(np.abs((spin-1)/2) ,2) 
-
-            # If spec factor too low, spin should be different
-            for i in range(n_state):
-                if P[i] > 0.5:
-                    S_old_total[i] = S_old
-                else:
-                    S_old_total[i] = S_old + 1
-        print("S_old_total=")
-        print(S_old_total)
-        self.S_total = S_old_total
-
         rdm_aabb = np.zeros((2, n_state, n_state, nmo_b, nmo_b))
         rdm_aa = np.zeros((n_state,n_state,nmo_a,nmo_a))
         rdm_bb = np.zeros((n_state,n_state,nmo_b,nmo_b))
@@ -512,6 +461,46 @@ class PYSCF_ADC:
         self.mo_b = mo_a
         self.mo = mo_a
         self.rdm_aabb = rdm_aabb
+
+        #get S quantum number:
+        S_old_total = np.zeros(n_state)
+        if self.method_type == "ee":
+            from pyscf.adc import uadc_ee
+            spin_square, evec_ne = uadc_ee.get_spin_square(self.adc)
+            S_old_total = (-1 + ( 1 + 4*spin_square)**(1/2) ) /2 
+        else:
+            if self.method_type == "ea" :
+                if spin == 0:
+                    S_old = round((spin+1)/2 , 2) 
+                else:
+                    #if unpair electon larger than zeoro, ea will add beta electron?
+                    S_old = round((spin-1)/2 , 2) 
+            if self.method_type == "ip" :
+                S_old = round(np.abs((spin-1)/2) ,2) 
+
+            # If spec factor too low, spin should be different
+            if self.use_P is True:
+                for i in range(n_state):
+                    if P[i] > 0.5:
+                        S_old_total[i] = S_old
+                    else:
+                        S_old_total[i] = S_old + 1
+            else:
+                if P[0] > 0.5:
+                    S_old_total[0] = S_old
+                else:
+                    S_old_total[0] = S_old + 1
+                
+                for i in range(n_state-1):
+                    trdm = rdm_aabb[0,0,i] + rdm_aabb[1,0,i]
+                    if np.linalg.norm(trdm) < 1:
+                        S_old_total[i+1] = S_old_total[0]+1
+                    else:
+                        S_old_total[i+1] = S_old_total[0]
+
+        print("S_old_total=")
+        print(S_old_total)
+        self.S_total = S_old_total
 
         return self.rdm_aabb, self.S_total, self.E
     
@@ -606,7 +595,7 @@ class PYSCF_ADC:
         S_total = [round(elem,2) for elem in S_total ]
 
         #Choice ms as positive minimum
-        ms_ref = min((x for x in sz if x > 0), default=None)
+        ms_ref = min((x for x in sz if x > 0), default=None) #Choice ms as positive minimum
         ref_index = []
         for i in range(n_state):
             if (np.abs(sz[i]-ms_ref)) < 1e-5:
