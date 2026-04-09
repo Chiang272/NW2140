@@ -1,0 +1,318 @@
+#INFO: **** input file is /home/chiang.272/SOC_interface/test/03-UADC-cvs-ip_Ar.py ****
+import unittest
+import numpy as np
+import math
+import pyscf.gto
+import pyscf.scf
+import pyscf.mcscf
+from pyscf import mcpdft
+from pyscf import adc
+from pyscf import scf
+from pyscf.adc import uadc_ea
+import NW2140.TMP
+
+
+np.set_printoptions(suppress=True)
+
+mol = pyscf.gto.Mole()
+mol.atom = [
+            ['Ar', (0.0, 0.0, 0.0)]]
+mol.basis = 'def2-tzvpd'
+mol.symmetry = False
+mol.spin = 0
+mol.verbose = 4
+mol.charge = 0
+mol.build()
+
+
+mf = scf.UHF(mol).x2c()
+mf.conv_tol = 1e-12
+mf.kernel()
+
+myadc = adc.ADC(mf)
+#myadc.conv_tol = 1e-12
+#myadc.tol_residual = 1e-6
+myadc.method_type = "ip"
+myadc.ncvs = 5
+E,U,P,X = myadc.kernel(nroots=12)
+
+interface = NW2140.TMP.PYSCF_ADC(mf,myadc,E,U,P,X)
+interface.soc = 'BP'
+en_soc, properties = interface.kernel()
+exit()
+
+class KnownValues(unittest.TestCase):
+
+    def test_pyscf(self):
+        self.assertAlmostEqual(E[0],  0.1057013423  , 6)
+        self.assertAlmostEqual(E[1],  0.1057013423  , 6)
+        self.assertAlmostEqual(E[2],  0.1057013423  , 6)
+        self.assertAlmostEqual(E[3],  0.1057013423  , 6)
+        self.assertAlmostEqual(E[4],  0.1057013423  , 6)
+        self.assertAlmostEqual(E[5],  0.1057013423  , 6)
+        self.assertAlmostEqual(E[6],  0.5696265266  , 6)
+        self.assertAlmostEqual(E[7],  0.5696265266  , 6)
+        self.assertAlmostEqual(E[8],  1.0361739834  , 6)
+        self.assertAlmostEqual(E[9],  1.0361739834  , 6)
+        self.assertAlmostEqual(E[10],  1.0361789863 , 6)
+        self.assertAlmostEqual(E[11],  1.0361789863 , 6)
+
+
+        
+
+    def test_prism(self):
+
+        en_soc, properties = interface.kernel()
+
+        self.assertAlmostEqual(en_soc[0],  0.104603613681  , 5)
+        self.assertAlmostEqual(en_soc[1],  0.104603613681  , 5)
+        self.assertAlmostEqual(en_soc[2],  0.104605476098  , 5)
+        self.assertAlmostEqual(en_soc[3],  0.104605476098  , 5)
+        self.assertAlmostEqual(en_soc[4],  0.107894894786  , 5)
+        self.assertAlmostEqual(en_soc[5],  0.107894894786  , 5)
+        self.assertAlmostEqual(en_soc[6],  0.569626526561  , 5)
+        self.assertAlmostEqual(en_soc[7],  0.569626526561  , 5)
+        self.assertAlmostEqual(en_soc[8],  1.035969066173  , 5)
+        self.assertAlmostEqual(en_soc[9],  1.035969066173  , 5)
+        self.assertAlmostEqual(en_soc[10], 1.036107306745  , 5)
+        self.assertAlmostEqual(en_soc[11], 1.036107306745  , 5)
+        self.assertAlmostEqual(en_soc[12], 1.036245676164  , 5)
+        self.assertAlmostEqual(en_soc[13], 1.036245676164  , 5)
+        self.assertAlmostEqual(en_soc[14], 1.036383932702  , 5)
+        self.assertAlmostEqual(en_soc[15], 1.036383932702  , 5)
+
+
+
+
+        
+
+
+if __name__ == "__main__":
+    print("ADC-ea test")
+    unittest.main()
+#INFO: ******************** input file end ********************
+
+
+System: uname_result(system='Linux', node='asccbc-nc206140.asc.ohio-state.edu', release='4.18.0-553.111.1.el8_10.x86_64', version='#1 SMP Sat Feb 28 00:49:56 EST 2026', machine='x86_64')  Threads 24
+Python 3.9.25 (main, Nov  3 2025, 22:33:05) 
+[GCC 11.2.0]
+numpy 2.0.1  scipy 1.13.1  h5py 3.14.0
+Date: Thu Apr  9 14:36:08 2026
+PySCF version 2.12.1
+PySCF path  /home/chiang.272/miniconda3/envs/pyscf_2_12/lib/python3.9/site-packages/pyscf
+
+[ENV] PYSCF_EXT_PATH /home/chiang.272:/home/chiang.272/sqa_plus:/home/chiang.272/pyscf
+[CONFIG] conf_file None
+[INPUT] verbose = 4
+[INPUT] num. atoms = 1
+[INPUT] num. electrons = 18
+[INPUT] charge = 0
+[INPUT] spin (= nelec alpha-beta = 2S) = 0
+[INPUT] symmetry False subgroup None
+[INPUT] Mole.unit = angstrom
+[INPUT] Symbol           X                Y                Z      unit          X                Y                Z       unit  Magmom
+[INPUT]  1 Ar     0.000000000000   0.000000000000   0.000000000000 AA    0.000000000000   0.000000000000   0.000000000000 Bohr   0.0
+
+nuclear repulsion = 0
+number of shells = 16
+number of NR pGTOs = 72
+number of NR cGTOs = 46
+basis = def2-tzvpd
+ecp = {}
+CPU time:         2.66
+
+
+******** <class 'pyscf.x2c.sfx2c1e.sfX2C1eUHF'> ********
+method = sfX2C1eUHF
+initial guess = minao
+damping factor = 0
+level_shift factor = 0
+DIIS = <class 'pyscf.scf.diis.CDIIS'>
+diis_start_cycle = 1
+diis_space = 8
+diis_damp = 0
+SCF conv_tol = 1e-12
+SCF conv_tol_grad = None
+SCF max_cycles = 50
+direct_scf = True
+direct_scf_tol = 1e-13
+chkfile to save SCF result = /scratch/local/tmpwlz7hf3e
+max_memory 4000 MB (current use 96 MB)
+number electrons alpha = 9  beta = 9
+
+
+******** <class 'pyscf.x2c.sfx2c1e.SpinFreeX2CHelper'> ********
+approx = 1e
+xuncontract = 1
+Set gradient conv threshold to 1e-06
+init E= -528.360113279883
+  alpha nocc = 9  HOMO = -0.561670515841337  LUMO = 0.113858713208942
+  beta  nocc = 9  HOMO = -0.561670515841337  LUMO = 0.113858713208942
+cycle= 1 E= -528.398193689349  delta_E= -0.0381  |g|= 0.056  |ddm|= 0.171
+  alpha nocc = 9  HOMO = -0.597575665960163  LUMO = 0.112855882601774
+  beta  nocc = 9  HOMO = -0.597575665960163  LUMO = 0.112855882601774
+cycle= 2 E= -528.398602970678  delta_E= -0.000409  |g|= 0.0159  |ddm|= 0.0363
+  alpha nocc = 9  HOMO = -0.590736377357164  LUMO = 0.113069271188392
+  beta  nocc = 9  HOMO = -0.590736377357164  LUMO = 0.113069271188392
+cycle= 3 E= -528.398638292789  delta_E= -3.53e-05  |g|= 0.000712  |ddm|= 0.00784
+  alpha nocc = 9  HOMO = -0.591160402607406  LUMO = 0.113052516802845
+  beta  nocc = 9  HOMO = -0.591160402607406  LUMO = 0.113052516802845
+cycle= 4 E= -528.39863839566  delta_E= -1.03e-07  |g|= 4.25e-05  |ddm|= 0.000549
+  alpha nocc = 9  HOMO = -0.591192377238379  LUMO = 0.113050566881127
+  beta  nocc = 9  HOMO = -0.591192377238379  LUMO = 0.113050566881127
+cycle= 5 E= -528.398638397167  delta_E= -1.51e-09  |g|= 3.09e-06  |ddm|= 8.37e-05
+  alpha nocc = 9  HOMO = -0.591192626917114  LUMO = 0.113050445877789
+  beta  nocc = 9  HOMO = -0.591192626917114  LUMO = 0.113050445877789
+cycle= 6 E= -528.398638397182  delta_E= -1.47e-11  |g|= 3.82e-07  |ddm|= 8.09e-06
+  alpha nocc = 9  HOMO = -0.591192917425991  LUMO = 0.113050425099108
+  beta  nocc = 9  HOMO = -0.591192917425991  LUMO = 0.113050425099108
+cycle= 7 E= -528.398638397181  delta_E= 5.68e-13  |g|= 3.92e-08  |ddm|= 8.81e-07
+  alpha nocc = 9  HOMO = -0.591192890265081  LUMO = 0.113050425380365
+  beta  nocc = 9  HOMO = -0.591192890265081  LUMO = 0.113050425380365
+Extra cycle  E= -528.398638397182  delta_E= -5.68e-13  |g|= 1.19e-08  |ddm|= 4.75e-08
+converged SCF energy = -528.398638397182  <S^2> = -1.2434498e-14  2S+1 = 1
+
+******** <class 'pyscf.adc.uadc.UADC'> ********
+max_memory 4000 MB (current use 171 MB)
+******** ADC Orbital Information ********
+Number of Frozen Occupied Alpha Orbitals: 0
+Number of Frozen Occupied Beta Orbitals: 0
+Number of Frozen Virtual Alpha Orbitals: 0
+Number of Frozen Virtual Beta Orbitals: 0
+Number of Active Occupied Alpha Orbitals: 9
+Number of Active Occupied Beta Orbitals: 9
+Number of Active Virtual Alpha Orbitals: 37
+Number of Active Virtual Beta Orbitals: 37
+*****************************************
+Reference correlation energy (doubles): -0.30468255
+MP2 correlation energy of reference state (a.u.) = -0.30468255
+
+******** <class 'pyscf.adc.uadc_ip_cvs.UADCIPCVS'> ********
+max_space = 200
+max_cycle = 50
+conv_tol = 1e-08
+tol_residual = 1e-05
+max_memory 4000 MB (current use 324 MB)
+
+*************************************************************
+                   ADC calculation summary
+*************************************************************
+adc(2) root 0  |  Energy (Eh) =   9.1418971175  |  Energy (eV) = 248.76369142  |  Spec. factor = 0.84809924  |  conv = True
+adc(2) root 1  |  Energy (Eh) =   9.1418971175  |  Energy (eV) = 248.76369142  |  Spec. factor = 0.84809924  |  conv = True
+adc(2) root 2  |  Energy (Eh) =   9.1418971175  |  Energy (eV) = 248.76369142  |  Spec. factor = 0.84809924  |  conv = True
+adc(2) root 3  |  Energy (Eh) =   9.1418971175  |  Energy (eV) = 248.76369142  |  Spec. factor = 0.84809924  |  conv = True
+adc(2) root 4  |  Energy (Eh) =   9.1418971175  |  Energy (eV) = 248.76369142  |  Spec. factor = 0.84809924  |  conv = True
+adc(2) root 5  |  Energy (Eh) =   9.1418971175  |  Energy (eV) = 248.76369142  |  Spec. factor = 0.84809924  |  conv = True
+adc(2) root 6  |  Energy (Eh) =  10.2966486727  |  Energy (eV) = 280.18608174  |  Spec. factor = 0.00000000  |  conv = True
+adc(2) root 7  |  Energy (Eh) =  10.2966486727  |  Energy (eV) = 280.18608174  |  Spec. factor = 0.00000000  |  conv = True
+adc(2) root 8  |  Energy (Eh) =  10.2966486727  |  Energy (eV) = 280.18608174  |  Spec. factor = 0.00000003  |  conv = True
+adc(2) root 9  |  Energy (Eh) =  10.2966486727  |  Energy (eV) = 280.18608174  |  Spec. factor = 0.00000003  |  conv = True
+adc(2) root 10  |  Energy (Eh) =  10.2966486727  |  Energy (eV) = 280.18608174  |  Spec. factor = 0.00000002  |  conv = True
+adc(2) root 11  |  Energy (Eh) =  10.2966486727  |  Energy (eV) = 280.18608174  |  Spec. factor = 0.00000002  |  conv = True
+Import NW2140...
+Importing uadc_ip_cvs instead of uadc_ip...
+Collect necessary information for SOC
+employ make_rdm1s_general
+S_old_total=
+[0.5 0.5 0.5 0.5 0.5 0.5 1.5 1.5 1.5 1.5 1.5 1.5]
+Transform rdm_bb in mo_a basis
+deg_list= [6, 6]
+sz_en_tot=
+[-0.5 -0.5 -0.5  0.5  0.5  0.5 -0.5 -0.5 -0.5  0.5  0.5  0.5]
+Ms_total=
+[[ 0.45570491  0.20574985 -0.00005162 -0.00006584  0.00015768  0.00006297 -0.         -0.         -0.          0.         -0.         -0.        ]
+ [ 0.20574985 -0.45570494 -0.00007542  0.00007288  0.00003028  0.00002245 -0.         -0.          0.          0.         -0.          0.        ]
+ [-0.00005162 -0.00007542 -0.14691455 -0.47792897 -0.00008358  0.00003839  0.         -0.          0.          0.          0.         -0.        ]
+ [-0.00006584  0.00007288 -0.47792897  0.14691454  0.0000593   0.00007834  0.         -0.          0.          0.         -0.         -0.        ]
+ [ 0.00015768  0.00003028 -0.00008358  0.0000593  -0.35434514 -0.35275981 -0.          0.         -0.         -0.         -0.          0.        ]
+ [ 0.00006297  0.00002245  0.00003839  0.00007834 -0.35275981  0.35434517 -0.          0.         -0.          0.         -0.          0.        ]
+ [-0.         -0.          0.          0.         -0.         -0.          0.14647213 -0.47805951  0.00046312  0.00074562 -0.00204823 -0.00023505]
+ [-0.         -0.         -0.         -0.          0.          0.         -0.47805951 -0.14647758  0.00099611 -0.00011448  0.00137083  0.00073506]
+ [-0.          0.          0.          0.         -0.         -0.          0.00046312  0.00099611  0.40325756  0.29560365 -0.00063942  0.00045428]
+ [ 0.          0.          0.          0.         -0.          0.          0.00074562 -0.00011448  0.29560365 -0.40325493  0.00028904 -0.00181415]
+ [-0.         -0.          0.         -0.         -0.         -0.         -0.00204823  0.00137083 -0.00063942  0.00028904 -0.43900355 -0.23931008]
+ [-0.          0.         -0.         -0.          0.          0.         -0.00023505  0.00073506  0.00045428 -0.00181415 -0.23931008  0.43900637]]
+Sz_evec_total=
+[[-0.03018283 -0.20828765 -0.00058286  0.95614945  0.20363701 -0.00388635  0.          0.          0.          0.          0.          0.        ]
+ [ 0.14101726  0.96737464  0.00231928  0.20584303  0.04384995 -0.00094487  0.          0.          0.          0.          0.          0.        ]
+ [ 0.00392686  0.00143384 -0.80429912  0.00275715 -0.00185916  0.59420063  0.          0.          0.          0.          0.          0.        ]
+ [ 0.00301172  0.00091024 -0.59420162 -0.00389716  0.0026255  -0.80429625  0.          0.          0.          0.          0.          0.        ]
+ [-0.91463397  0.13330817 -0.00433182  0.07964928 -0.37323992 -0.00167805  0.          0.          0.          0.          0.          0.        ]
+ [-0.37765504  0.05503283 -0.001698   -0.19245799  0.90404135  0.00378624  0.          0.          0.          0.          0.          0.        ]
+ [ 0.          0.          0.          0.          0.          0.          0.3445341   0.48458387  0.00161283  0.00016861 -0.23821779  0.76793514]
+ [ 0.          0.          0.          0.          0.          0.          0.46489761  0.65600571 -0.00207634  0.00045768  0.17481597 -0.56829709]
+ [ 0.          0.          0.          0.          0.          0.          0.25303208 -0.18084767 -0.00336601  0.00260934 -0.90789432 -0.28103142]
+ [ 0.          0.          0.          0.          0.          0.         -0.77525875  0.54962228  0.01200615 -0.00117123 -0.29734501 -0.09126689]
+ [ 0.          0.          0.          0.          0.          0.          0.01069688 -0.0066035   0.96894041 -0.24696198  0.00073295 -0.0023856 ]
+ [ 0.          0.          0.          0.          0.          0.          0.00082826 -0.00092581  0.24696576  0.96902083  0.00223103  0.00017324]]
+Make sure S_total:
+[[ 0.5 -0.   0.   0.  -0.  -0.   0.   0.   0.   0.   0.   0. ]
+ [-0.   0.5 -0.  -0.   0.   0.   0.   0.   0.   0.   0.   0. ]
+ [ 0.  -0.   0.5  0.  -0.  -0.   0.   0.   0.   0.   0.   0. ]
+ [ 0.  -0.   0.   0.5  0.  -0.   0.   0.   0.   0.   0.   0. ]
+ [-0.   0.  -0.   0.   0.5  0.   0.   0.   0.   0.   0.   0. ]
+ [-0.   0.  -0.  -0.   0.   0.5  0.   0.   0.   0.   0.   0. ]
+ [ 0.   0.   0.   0.   0.   0.   1.5 -0.  -0.   0.  -0.   0. ]
+ [ 0.   0.   0.   0.   0.   0.  -0.   1.5  0.   0.   0.  -0. ]
+ [ 0.   0.   0.   0.   0.   0.  -0.   0.   1.5  0.   0.  -0. ]
+ [ 0.   0.   0.   0.   0.   0.   0.   0.   0.   1.5  0.  -0. ]
+ [ 0.   0.   0.   0.   0.   0.  -0.   0.   0.   0.   1.5  0. ]
+ [ 0.   0.   0.   0.   0.   0.   0.  -0.  -0.  -0.  -0.   1.5]]
+Make sure E:
+[[ 9.14189712 -0.          0.         -0.         -0.          0.          0.          0.          0.          0.          0.          0.        ]
+ [-0.          9.14189712 -0.          0.          0.          0.          0.          0.          0.          0.          0.          0.        ]
+ [ 0.         -0.          9.14189712  0.          0.          0.          0.          0.          0.          0.          0.          0.        ]
+ [-0.          0.          0.          9.14189712 -0.          0.          0.          0.          0.          0.          0.          0.        ]
+ [-0.          0.          0.         -0.          9.14189712  0.          0.          0.          0.          0.          0.          0.        ]
+ [ 0.          0.          0.          0.          0.          9.14189712  0.          0.          0.          0.          0.          0.        ]
+ [ 0.          0.          0.          0.          0.          0.         10.29664867 -0.          0.         -0.          0.         -0.        ]
+ [ 0.          0.          0.          0.          0.          0.         -0.         10.29664867 -0.         -0.          0.         -0.        ]
+ [ 0.          0.          0.          0.          0.          0.          0.         -0.         10.29664867  0.          0.         -0.        ]
+ [ 0.          0.          0.          0.          0.          0.         -0.         -0.          0.         10.29664867  0.          0.        ]
+ [ 0.          0.          0.          0.          0.          0.          0.          0.          0.          0.         10.29664867  0.        ]
+ [ 0.          0.          0.          0.          0.          0.         -0.         -0.         -0.          0.          0.         10.29664867]]
+Energy is same after rotation
+Employ get_sf_ref...
+[[-0.5  0.  -0.   0.  -0.  -0.   0.  -0.  -0.   0.  -0.   0. ]
+ [ 0.  -0.5 -0.   0.  -0.  -0.   0.  -0.  -0.   0.   0.  -0. ]
+ [-0.   0.  -0.5 -0.   0.   0.  -0.  -0.  -0.   0.   0.  -0. ]
+ [-0.   0.   0.   0.5  0.   0.  -0.  -0.  -0.  -0.   0.  -0. ]
+ [-0.  -0.   0.  -0.   0.5  0.  -0.   0.  -0.  -0.  -0.  -0. ]
+ [-0.   0.   0.  -0.   0.   0.5  0.  -0.   0.   0.   0.  -0. ]
+ [ 0.  -0.  -0.  -0.  -0.   0.  -0.5  0.   0.   0.  -0.  -0. ]
+ [-0.   0.  -0.  -0.   0.  -0.  -0.  -0.5 -0.   0.   0.  -0. ]
+ [ 0.  -0.  -0.  -0.  -0.   0.  -0.  -0.  -0.5  0.  -0.   0. ]
+ [ 0.   0.   0.  -0.  -0.   0.   0.   0.   0.   0.5 -0.  -0. ]
+ [-0.   0.   0.   0.  -0.   0.  -0.   0.  -0.   0.   0.5 -0. ]
+ [ 0.  -0.  -0.  -0.   0.  -0.   0.  -0.   0.  -0.  -0.   0.5]]
+S_ref= [0.5, 0.5, 0.5, 1.5, 1.5, 1.5]
+Sz_ref= [0.5, 0.5, 0.5, 0.5, 0.5, 0.5]
+E_ref= [9.141897117493633, 9.141897117514997, 9.141897117499077, 10.296648672693866, 10.29664867269271, 10.296648672691473]
+Performing state-interaction spin–orbit coupling calculation within spin-free framework...
+Calculating Wigner 1-RDM...
+> CPU time for total BP calculation      1.42 sec, wall time      1.32 sec
+
+Summary of SOC results for
+------------------------------------------------------------------------------------------------------------------
+  State    Degen.        E(total)            dE(a.u.)        dE(eV)      dE(nm)       dE(cm-1)      Osc Str.  
+------------------------------------------------------------------------------------------------------------------
+    1        1            9.116761530375     0.00000000       0.0000                      0.0000               
+    2        1            9.116761530375     0.00000000       0.0000                      0.0000               
+    3        1            9.117054822137     0.00029329       0.0080  155351.6277        64.3701               
+    4        1            9.117054822137     0.00029329       0.0080  155351.6277        64.3701               
+    5        1            9.191874972369     0.07511344       2.0439     606.5939     16485.4950               
+    6        1            9.191874972369     0.07511344       2.0439     606.5939     16485.4950               
+    7        1           10.296187108960     1.17942558      32.0938      38.6318    258853.9941               
+    8        1           10.296187108960     1.17942558      32.0938      38.6318    258853.9941               
+    9        1           10.296462751988     1.17970122      32.1013      38.6228    258914.4907               
+   10        1           10.296462751988     1.17970122      32.1013      38.6228    258914.4907               
+   11        1           10.296648348210     1.17988682      32.1064      38.6167    258955.2244               
+   12        1           10.296648348210     1.17988682      32.1064      38.6167    258955.2244               
+   13        1           10.296649196132     1.17988767      32.1064      38.6167    258955.4105               
+   14        1           10.296649196132     1.17988767      32.1064      38.6167    258955.4105               
+   15        1           10.296834552709     1.18007302      32.1114      38.6106    258996.0916               
+   16        1           10.296834552709     1.18007302      32.1114      38.6106    258996.0916               
+   17        1           10.297110105783     1.18034858      32.1189      38.6016    259056.5685               
+   18        1           10.297110105783     1.18034858      32.1189      38.6016    259056.5685               
+----------------------------------------------------------------------------------------------------------------
+end

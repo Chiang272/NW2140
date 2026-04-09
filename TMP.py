@@ -198,7 +198,7 @@ class PYSCF_TMP:
 
 class PYSCF_ADC:
     def __init__(self,mf,adc,E,U,P,X):
-        print("Import NW2140...")
+        print("\nImport NW2140...")
         import prism.lib.logger as logger
         self.stdout = mf.mol.stdout
         self.verbose = 4
@@ -228,7 +228,7 @@ class PYSCF_ADC:
 
         #ADC information
         self.adc = adc
-        self.adc.U = U
+        self.adc.U = U #For uadc_ee.get_spin_square(self.adc) 
         self.U = U
         self.E = E
         self.P = P
@@ -319,36 +319,37 @@ class PYSCF_ADC:
         return en_soc, self.properties
 
 
-    def make_ref_rdm1s_ee(self,R):
-        nmo_a = self.nmo_a
-        nmo_b = self.nmo_b
-        nocc_a = self.nocc_a
-        nocc_b = self.nocc_b
-        nvir_a = self.nvir_a
-        nvir_b = self.nvir_b
-
-        n_singles_a = nocc_a * nvir_a
-        n_singles_b = nocc_b * nvir_b
-        
-        s_aa = 0
-        f_aa = n_singles_a
-        s_bb = f_aa
-        f_bb = s_bb + n_singles_b
-
-        rdm1_a  = np.zeros((nmo_a,nmo_a))
-        rdm1_b  = np.zeros((nmo_b,nmo_b))
-
-        R_aa = R[s_aa:f_aa].reshape(nocc_a, nvir_a)
-        R_bb = R[s_bb:f_bb].reshape(nocc_b, nvir_b)
-        
-        rdm1_a[ 0:nocc_a, nocc_a:nocc_a+nvir_a] += R_aa
-        rdm1_b[ 0:nocc_b, nocc_b:nocc_b+nvir_b] += R_bb
-
-        return rdm1_a, rdm1_b
+    #def make_ref_rdm1s_ee(self,R):
+    #    nmo_a = self.nmo_a
+    #    nmo_b = self.nmo_b
+    #    nocc_a = self.nocc_a
+    #    nocc_b = self.nocc_b
+    #    nvir_a = self.nvir_a
+    #    nvir_b = self.nvir_b
+    #
+    #    n_singles_a = nocc_a * nvir_a
+    #    n_singles_b = nocc_b * nvir_b
+    #    
+    #    s_aa = 0
+    #    f_aa = n_singles_a
+    #    s_bb = f_aa
+    #    f_bb = s_bb + n_singles_b
+    #
+    #    rdm1_a  = np.zeros((nmo_a,nmo_a))
+    #    rdm1_b  = np.zeros((nmo_b,nmo_b))
+    #
+    #    R_aa = R[s_aa:f_aa].reshape(nocc_a, nvir_a)
+    #    R_bb = R[s_bb:f_bb].reshape(nocc_b, nvir_b)
+    #    
+    #    rdm1_a[ 0:nocc_a, nocc_a:nocc_a+nvir_a] += R_aa
+    #    rdm1_b[ 0:nocc_b, nocc_b:nocc_b+nvir_b] += R_bb
+    #
+    #    return rdm1_a, rdm1_b
 
         
     def make_rdm1s_ee(self):
         #TO DO: make sure nmo_b is always equal nmo_a
+        print("\n\n*****make_rdm1s_ee*****")
         print("Condsider Ref state in rdm...")
         n_state = len(self.E)
         n_state += 1
@@ -364,6 +365,7 @@ class PYSCF_ADC:
         U = self.U
         P = self.P
         X = self.X
+        #Check ref Energy
         if self.E[0] > 0.01:
             self.E = np.insert(self.E, 0, 0)
         else:
@@ -381,7 +383,9 @@ class PYSCF_ADC:
         
         #Include reference state
         # TO DO: Find real ref Spin from mf object 
-        S_old_total = np.insert(S_old_total, 0, spin*0.5)
+        ss_ref, s_ref =  self.mf.spin_square()
+        S_old_ref = (-1 + ( 1 + 4*ss_ref)**(1/2) ) /2
+        S_old_total = np.insert(S_old_total, 0, S_old_ref)
         print("S_old_total=")
         print(S_old_total)
         self.S_total = S_old_total
@@ -393,8 +397,14 @@ class PYSCF_ADC:
         rdm_bb = np.zeros((n_state,n_state,nmo_b,nmo_b))
 
         #Compute ref RDM
-        rdm_aa[0,0,:nocc_a,:nocc_a] += np.eye(nocc_a)
-        rdm_bb[0,0,:nocc_b,:nocc_b] += np.eye(nocc_b)
+        #rdm_aa[0,0,:nocc_a,:nocc_a] += np.eye(nocc_a)
+        #rdm_bb[0,0,:nocc_b,:nocc_b] += np.eye(nocc_b)
+
+        rdm_aa_ref_ao, rdm_bb_ref_ao = self.mf.make_rdm1()
+        rdm_aa_ref = mo_a.T @ ovlp @ rdm_aa_ref_ao @ ovlp @ mo_a
+        rdm_bb_ref = mo_b.T @ ovlp @ rdm_bb_ref_ao @ ovlp @ mo_b
+        rdm_aa[0,0] = rdm_aa_ref
+        rdm_bb[0,0] = rdm_bb_ref
 
         for i in range(n_state-1):   
             #rdm1_a, rdm1_b = self.make_ref_rdm1s_ee(U[:,i])
@@ -430,6 +440,7 @@ class PYSCF_ADC:
 
     
     def make_rdm1s_general(self):
+        print("\n\n*****make_rdm1s_general*****")
         #TO DO: make sure nmo_b is always equal nmo_a
         n_state = len(self.E)
         nmo_a = self.nmo_a
@@ -440,7 +451,6 @@ class PYSCF_ADC:
         U = self.U
         P = self.P
         spin = self.mol.spin
-
 
 
         #get S quantum number:
@@ -454,10 +464,12 @@ class PYSCF_ADC:
                 if spin == 0:
                     S_old = round((spin+1)/2 , 2) 
                 else:
+                    #if unpair electon larger than zeoro, ea will add beta electron?
                     S_old = round((spin-1)/2 , 2) 
             if self.method_type == "ip" :
                 S_old = round(np.abs((spin-1)/2) ,2) 
 
+            # If spec factor too low, spin should be different
             for i in range(n_state):
                 if P[i] > 0.5:
                     S_old_total[i] = S_old
@@ -480,7 +492,7 @@ class PYSCF_ADC:
                     elif self.method_type == "ee" :
                         rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,i], U[:,j])
                     elif self.method_type == 'ip':
-                        #print("Tranpose ip RDM...!?")
+                        #flip make_rdm
                         rdm1_a, rdm1_b = self.make_rdm1_eigenvectors(self.adc,U[:,j], U[:,i])
 
                 
@@ -505,6 +517,7 @@ class PYSCF_ADC:
     
 
     def rotate_rdm1s_to_ms(self):
+        print("\n\n*****rotate_rdm1s_to_ms*****")
         #TO DO: make sure nmo_b is always equal nmo_a
         rdm_aabb = self.rdm_aabb
         S_old_total = self.S_total
@@ -524,6 +537,9 @@ class PYSCF_ADC:
                 sz = np.trace(rdm_sz)
                 Ms_total[I,J] = sz
 
+        print("Ms_old_total=")
+        print(Ms_total)
+
         for K in range(len(deg_list)):
             I = int(np.sum(deg_list[0:K]))
             J = I + deg_list[K]
@@ -534,9 +550,6 @@ class PYSCF_ADC:
 
         print("sz_en_tot=")
         print(Sz_en_tot)
-
-        print("Ms_total=")
-        print(Ms_total)
 
         print("Sz_evec_total=")
         print(Sz_evec_total)
@@ -565,7 +578,7 @@ class PYSCF_ADC:
     
 
     def get_sf_ref(self):
-        print("Employ get_sf_ref...")
+        print("\n\n*****get_sf_ref*****")
         rdm_aabb = self.rdm_aabb
         E = self.E
         n_state = len(E)
@@ -577,6 +590,8 @@ class PYSCF_ADC:
                 rdm_sz = 1/2 * ( rdm_aabb[0,I,J] - rdm_aabb[1,I,J] )
                 sz = np.trace(rdm_sz)
                 Ms[I,J] = sz
+
+        print("Make sure MS=")
         print(Ms)
 
         if np.all(Ms == np.diag(np.diagonal(Ms))):
@@ -613,6 +628,8 @@ class PYSCF_ADC:
                 J = ref_index[j]
                 rdm_aabb_ref[:,i,j] += rdm_aabb[:,I,J]
 
+        print("roots_old=",n_state)
+        print("roots_ref=",n_state_ref)
         print("S_ref=",S_ref)
         print("Sz_ref=",Sz_ref)
         print("E_ref=",E_ref)

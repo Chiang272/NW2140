@@ -1,0 +1,282 @@
+#INFO: **** input file is /home/chiang.272/SOC_interface/test/UADC-ea_ZnH.py ****
+import numpy as np
+import math
+import pyscf.gto
+import pyscf.scf
+import pyscf.mcscf
+from pyscf import mcpdft
+from pyscf import adc
+from pyscf import scf
+from pyscf.adc import uadc_ea
+import NW2140.TMP
+
+
+np.set_printoptions(suppress=True)
+
+mol = pyscf.gto.Mole()
+mol.atom = [
+            ['Zn', (0.0, 0.0, 0.0)],
+            ['H', (0.0,  0,  1.595 )]]
+mol.basis = 'def2-tzvp'
+mol.symmetry = False
+mol.spin = 0
+mol.verbose = 4
+mol.charge = +1
+mol.build()
+
+
+mf = scf.UHF(mol).x2c()
+mf.conv_tol = 1e-12
+mf.kernel()
+
+myadc = adc.ADC(mf)
+#myadc.conv_tol = 1e-12
+#myadc.tol_residual = 1e-6
+myadc.method_type = "ea"
+
+E,U,P,X = myadc.kernel(nroots=10)
+
+interface = NW2140.TMP.PYSCF_ADC(mf,myadc,E,U,P,X)
+interface.gtensor = True
+en_soc, properties = interface.kernel()
+
+
+#INFO: ******************** input file end ********************
+
+
+System: uname_result(system='Linux', node='asccbc-nc206140.asc.ohio-state.edu', release='4.18.0-553.111.1.el8_10.x86_64', version='#1 SMP Sat Feb 28 00:49:56 EST 2026', machine='x86_64')  Threads 24
+Python 3.9.25 (main, Nov  3 2025, 22:33:05) 
+[GCC 11.2.0]
+numpy 2.0.1  scipy 1.13.1  h5py 3.14.0
+Date: Thu Apr  9 14:10:08 2026
+PySCF version 2.12.1
+PySCF path  /home/chiang.272/miniconda3/envs/pyscf_2_12/lib/python3.9/site-packages/pyscf
+
+[ENV] PYSCF_EXT_PATH /home/chiang.272:/home/chiang.272/sqa_plus:/home/chiang.272/pyscf
+[CONFIG] conf_file None
+[INPUT] verbose = 4
+[INPUT] num. atoms = 2
+[INPUT] num. electrons = 30
+[INPUT] charge = 1
+[INPUT] spin (= nelec alpha-beta = 2S) = 0
+[INPUT] symmetry False subgroup None
+[INPUT] Mole.unit = angstrom
+[INPUT] Symbol           X                Y                Z      unit          X                Y                Z       unit  Magmom
+[INPUT]  1 Zn     0.000000000000   0.000000000000   0.000000000000 AA    0.000000000000   0.000000000000   0.000000000000 Bohr   0.0
+[INPUT]  2 H      0.000000000000   0.000000000000   1.595000000000 AA    0.000000000000   0.000000000000   3.014113168681 Bohr   0.0
+
+nuclear repulsion = 9.95317638094044
+number of shells = 20
+number of NR pGTOs = 103
+number of NR cGTOs = 54
+basis = def2-tzvp
+ecp = {}
+CPU time:         2.66
+
+
+******** <class 'pyscf.x2c.sfx2c1e.sfX2C1eUHF'> ********
+method = sfX2C1eUHF
+initial guess = minao
+damping factor = 0
+level_shift factor = 0
+DIIS = <class 'pyscf.scf.diis.CDIIS'>
+diis_start_cycle = 1
+diis_space = 8
+diis_damp = 0
+SCF conv_tol = 1e-12
+SCF conv_tol_grad = None
+SCF max_cycles = 50
+direct_scf = True
+direct_scf_tol = 1e-13
+chkfile to save SCF result = /scratch/local/tmpq4qwlxnm
+max_memory 4000 MB (current use 95 MB)
+number electrons alpha = 15  beta = 15
+
+
+******** <class 'pyscf.x2c.sfx2c1e.SpinFreeX2CHelper'> ********
+approx = 1e
+xuncontract = 1
+Set gradient conv threshold to 1e-06
+init E= -1791.06841249057
+  alpha nocc = 15  HOMO = -0.44502019044999  LUMO = -0.0974461126822438
+  beta  nocc = 15  HOMO = -0.436057087216146  LUMO = -0.0952525032262345
+cycle= 1 E= -1791.22374055534  delta_E= -0.155  |g|= 0.138  |ddm|= 0.756
+  alpha nocc = 15  HOMO = -0.715612037919901  LUMO = -0.27653486188335
+  beta  nocc = 15  HOMO = -0.713135920849192  LUMO = -0.277067322517756
+cycle= 2 E= -1791.24649282947  delta_E= -0.0228  |g|= 0.115  |ddm|= 0.228
+  alpha nocc = 15  HOMO = -0.698195243754813  LUMO = -0.26707504740228
+  beta  nocc = 15  HOMO = -0.696016057475692  LUMO = -0.267384081075623
+cycle= 3 E= -1791.24884043089  delta_E= -0.00235  |g|= 0.0357  |ddm|= 0.0398
+  alpha nocc = 15  HOMO = -0.683662512587253  LUMO = -0.259673839764952
+  beta  nocc = 15  HOMO = -0.681840589156385  LUMO = -0.259711979956264
+cycle= 4 E= -1791.2497059383  delta_E= -0.000866  |g|= 0.00633  |ddm|= 0.047
+  alpha nocc = 15  HOMO = -0.685675697383878  LUMO = -0.259548349450661
+  beta  nocc = 15  HOMO = -0.683872879333732  LUMO = -0.259594074086001
+cycle= 5 E= -1791.24976652963  delta_E= -6.06e-05  |g|= 0.00311  |ddm|= 0.00966
+  alpha nocc = 15  HOMO = -0.685145426783957  LUMO = -0.259568444984848
+  beta  nocc = 15  HOMO = -0.683443724695824  LUMO = -0.259589240051369
+cycle= 6 E= -1791.24977790575  delta_E= -1.14e-05  |g|= 0.000636  |ddm|= 0.00501
+  alpha nocc = 15  HOMO = -0.685094278489375  LUMO = -0.259653938229042
+  beta  nocc = 15  HOMO = -0.683490303150505  LUMO = -0.259668255137814
+cycle= 7 E= -1791.24977871977  delta_E= -8.14e-07  |g|= 0.000269  |ddm|= 0.00166
+  alpha nocc = 15  HOMO = -0.685034493153223  LUMO = -0.2596564369484
+  beta  nocc = 15  HOMO = -0.683536976617692  LUMO = -0.25966783622737
+cycle= 8 E= -1791.24977887551  delta_E= -1.56e-07  |g|= 0.000136  |ddm|= 0.000679
+  alpha nocc = 15  HOMO = -0.68497156374953  LUMO = -0.25965512454997
+  beta  nocc = 15  HOMO = -0.683581919359411  LUMO = -0.259665366861971
+cycle= 9 E= -1791.24977896986  delta_E= -9.44e-08  |g|= 0.000121  |ddm|= 0.000476
+  alpha nocc = 15  HOMO = -0.684828785305556  LUMO = -0.259656456288422
+  beta  nocc = 15  HOMO = -0.683718305546726  LUMO = -0.259664445493274
+cycle= 10 E= -1791.24977917743  delta_E= -2.08e-07  |g|= 9.78e-05  |ddm|= 0.00122
+  alpha nocc = 15  HOMO = -0.684409630341303  LUMO = -0.259661265176454
+  beta  nocc = 15  HOMO = -0.684143878132516  LUMO = -0.25966312343041
+cycle= 11 E= -1791.24977952448  delta_E= -3.47e-07  |g|= 3.05e-05  |ddm|= 0.0037
+  alpha nocc = 15  HOMO = -0.684276720877506  LUMO = -0.259662579238884
+  beta  nocc = 15  HOMO = -0.684270415473329  LUMO = -0.259662568297731
+cycle= 12 E= -1791.24977954577  delta_E= -2.13e-08  |g|= 2.54e-06  |ddm|= 0.00114
+  alpha nocc = 15  HOMO = -0.68427293064245  LUMO = -0.2596625339271
+  beta  nocc = 15  HOMO = -0.684272880899655  LUMO = -0.259662497936662
+cycle= 13 E= -1791.24977954579  delta_E= -1.68e-11  |g|= 4.4e-07  |ddm|= 2.87e-05
+  alpha nocc = 15  HOMO = -0.68427302597448  LUMO = -0.259662493602823
+  beta  nocc = 15  HOMO = -0.684273065903876  LUMO = -0.259662481015378
+cycle= 14 E= -1791.24977954579  delta_E= -4.55e-13  |g|= 1.19e-07  |ddm|= 9.03e-07
+  alpha nocc = 15  HOMO = -0.684273049254331  LUMO = -0.259662501205033
+  beta  nocc = 15  HOMO = -0.684273076338317  LUMO = -0.259662493991592
+Extra cycle  E= -1791.24977954579  delta_E=    0  |g|= 6.89e-08  |ddm|= 1.36e-07
+converged SCF energy = -1791.24977954579  <S^2> = 8.8817842e-15  2S+1 = 1
+
+******** <class 'pyscf.adc.uadc.UADC'> ********
+max_memory 4000 MB (current use 186 MB)
+******** ADC Orbital Information ********
+Number of Frozen Occupied Alpha Orbitals: 0
+Number of Frozen Occupied Beta Orbitals: 0
+Number of Frozen Virtual Alpha Orbitals: 0
+Number of Frozen Virtual Beta Orbitals: 0
+Number of Active Occupied Alpha Orbitals: 15
+Number of Active Occupied Beta Orbitals: 15
+Number of Active Virtual Alpha Orbitals: 39
+Number of Active Virtual Beta Orbitals: 39
+*****************************************
+Reference correlation energy (doubles): -0.66503745
+MP2 correlation energy of reference state (a.u.) = -0.66503745
+
+******** <class 'pyscf.adc.uadc_ea.UADCEA'> ********
+max_space = 200
+max_cycle = 50
+conv_tol = 1e-08
+tol_residual = 1e-05
+max_memory 4000 MB (current use 371 MB)
+
+*************************************************************
+                   ADC calculation summary
+*************************************************************
+adc(2) root 0  |  Energy (Eh) =  -0.2822636116  |  Energy (eV) =  -7.68078409  |  Spec. factor = 0.97012796  |  conv = True
+adc(2) root 1  |  Energy (Eh) =  -0.2822636074  |  Energy (eV) =  -7.68078398  |  Spec. factor = 0.97012796  |  conv = True
+adc(2) root 2  |  Energy (Eh) =  -0.1729205553  |  Energy (eV) =  -4.70540798  |  Spec. factor = 0.97779161  |  conv = True
+adc(2) root 3  |  Energy (Eh) =  -0.1729205553  |  Energy (eV) =  -4.70540798  |  Spec. factor = 0.97779161  |  conv = True
+adc(2) root 4  |  Energy (Eh) =  -0.1729205541  |  Energy (eV) =  -4.70540795  |  Spec. factor = 0.97779161  |  conv = True
+adc(2) root 5  |  Energy (Eh) =  -0.1729205541  |  Energy (eV) =  -4.70540795  |  Spec. factor = 0.97779161  |  conv = True
+adc(2) root 6  |  Energy (Eh) =  -0.0508731510  |  Energy (eV) =  -1.38432895  |  Spec. factor = 0.97123439  |  conv = True
+adc(2) root 7  |  Energy (Eh) =  -0.0508731493  |  Energy (eV) =  -1.38432890  |  Spec. factor = 0.97123440  |  conv = True
+adc(2) root 8  |  Energy (Eh) =  -0.0117694232  |  Energy (eV) =  -0.32026232  |  Spec. factor = 0.98023286  |  conv = True
+adc(2) root 9  |  Energy (Eh) =  -0.0117694232  |  Energy (eV) =  -0.32026232  |  Spec. factor = 0.98023287  |  conv = True
+Import NW2140...
+Importing uadc_ea...
+Collect necessary information for SOC
+employ make_rdm1s_general
+S_old_total=
+[0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5 0.5]
+Transform rdm_bb in mo_a basis
+deg_list= [2, 4, 2, 2]
+sz_en_tot=
+[-0.5  0.5 -0.5 -0.5  0.5  0.5 -0.5  0.5 -0.5  0.5]
+Ms_total=
+[[ 0.5        -0.00000001 -0.         -0.          0.          0.          0.         -0.         -0.          0.        ]
+ [-0.00000001 -0.5        -0.         -0.          0.          0.          0.          0.         -0.         -0.        ]
+ [-0.         -0.          0.5         0.          0.00000017 -0.         -0.          0.         -0.          0.        ]
+ [-0.         -0.          0.          0.5        -0.00000004 -0.00000003  0.          0.         -0.          0.        ]
+ [ 0.          0.          0.00000017 -0.00000004 -0.5        -0.         -0.          0.          0.          0.        ]
+ [ 0.          0.         -0.         -0.00000003 -0.         -0.5         0.          0.          0.          0.        ]
+ [ 0.          0.         -0.          0.         -0.          0.         -0.5         0.00000006 -0.          0.        ]
+ [ 0.          0.          0.          0.          0.          0.          0.00000006  0.5         0.         -0.        ]
+ [-0.         -0.         -0.         -0.          0.          0.          0.          0.         -0.5        -0.0000049 ]
+ [-0.         -0.          0.          0.          0.          0.          0.         -0.         -0.0000049   0.5       ]]
+Sz_evec_total=
+[[ 0.00000001 -1.          0.          0.          0.          0.          0.          0.          0.          0.        ]
+ [ 1.          0.00000001  0.          0.          0.          0.          0.          0.          0.          0.        ]
+ [ 0.          0.         -0.00000013 -0.00000011  0.16732749 -0.98590137  0.          0.          0.          0.        ]
+ [ 0.          0.          0.00000005  0.          0.98590137  0.16732749  0.          0.          0.          0.        ]
+ [ 0.          0.          0.74946903  0.66203941 -0.00000001 -0.00000017  0.          0.          0.          0.        ]
+ [ 0.          0.          0.66203941 -0.74946903 -0.00000003 -0.00000001  0.          0.          0.          0.        ]
+ [ 0.          0.          0.          0.          0.          0.         -1.          0.00000006  0.          0.        ]
+ [ 0.          0.          0.          0.          0.          0.          0.00000006  1.          0.          0.        ]
+ [ 0.          0.          0.          0.          0.          0.          0.          0.         -1.          0.0000049 ]
+ [ 0.          0.          0.          0.          0.          0.          0.          0.         -0.0000049  -1.        ]]
+Make sure S_total:
+[[0.5 0.  0.  0.  0.  0.  0.  0.  0.  0. ]
+ [0.  0.5 0.  0.  0.  0.  0.  0.  0.  0. ]
+ [0.  0.  0.5 0.  0.  0.  0.  0.  0.  0. ]
+ [0.  0.  0.  0.5 0.  0.  0.  0.  0.  0. ]
+ [0.  0.  0.  0.  0.5 0.  0.  0.  0.  0. ]
+ [0.  0.  0.  0.  0.  0.5 0.  0.  0.  0. ]
+ [0.  0.  0.  0.  0.  0.  0.5 0.  0.  0. ]
+ [0.  0.  0.  0.  0.  0.  0.  0.5 0.  0. ]
+ [0.  0.  0.  0.  0.  0.  0.  0.  0.5 0. ]
+ [0.  0.  0.  0.  0.  0.  0.  0.  0.  0.5]]
+Make sure E:
+[[-0.28226361  0.          0.          0.          0.          0.          0.          0.          0.          0.        ]
+ [ 0.         -0.28226361  0.          0.          0.          0.          0.          0.          0.          0.        ]
+ [ 0.          0.         -0.17292055 -0.         -0.         -0.          0.          0.          0.          0.        ]
+ [ 0.          0.         -0.         -0.17292055 -0.         -0.          0.          0.          0.          0.        ]
+ [ 0.          0.         -0.         -0.         -0.17292056  0.          0.          0.          0.          0.        ]
+ [ 0.          0.         -0.         -0.          0.         -0.17292056  0.          0.          0.          0.        ]
+ [ 0.          0.          0.          0.          0.          0.         -0.05087315  0.          0.          0.        ]
+ [ 0.          0.          0.          0.          0.          0.          0.         -0.05087315  0.          0.        ]
+ [ 0.          0.          0.          0.          0.          0.          0.          0.         -0.01176942  0.        ]
+ [ 0.          0.          0.          0.          0.          0.          0.          0.          0.         -0.01176942]]
+Energy is same after rotation
+Employ get_sf_ref...
+[[-0.5  0.   0.  -0.  -0.   0.  -0.   0.   0.   0. ]
+ [ 0.   0.5 -0.  -0.   0.   0.   0.   0.  -0.   0. ]
+ [ 0.  -0.  -0.5  0.   0.  -0.  -0.   0.  -0.  -0. ]
+ [-0.  -0.   0.  -0.5 -0.  -0.   0.   0.  -0.   0. ]
+ [-0.   0.   0.  -0.   0.5  0.  -0.   0.   0.  -0. ]
+ [ 0.   0.  -0.  -0.   0.   0.5 -0.  -0.  -0.   0. ]
+ [-0.   0.  -0.   0.  -0.  -0.  -0.5 -0.  -0.   0. ]
+ [ 0.  -0.   0.   0.   0.  -0.  -0.   0.5 -0.   0. ]
+ [ 0.  -0.  -0.  -0.   0.  -0.   0.  -0.  -0.5  0. ]
+ [ 0.   0.  -0.   0.  -0.   0.   0.   0.   0.   0.5]]
+S_ref= [0.5, 0.5, 0.5, 0.5, 0.5]
+Sz_ref= [0.5, 0.5, 0.5, 0.5, 0.5]
+E_ref= [-0.28226361161023455, -0.1729205553158248, -0.1729205553245021, -0.05087314933470812, -0.0117694231845196]
+Performing state-interaction spin–orbit coupling calculation within spin-free framework...
+Calculating Wigner 1-RDM...
+> CPU time for total BP calculation      4.91 sec, wall time      4.81 sec
+
+Summary of SOC results for
+------------------------------------------------------------------------------------------------------------------
+  State    Degen.        E(total)            dE(a.u.)        dE(eV)      dE(nm)       dE(cm-1)      Osc Str.  
+------------------------------------------------------------------------------------------------------------------
+    1        1           -0.282269864321     0.00000000       0.0000                      0.0000               
+    2        1           -0.282269864321     0.00000000       0.0000                      0.0000               
+    3        1           -0.173599554213     0.10867031       2.9571     419.2806     23850.3763               
+    4        1           -0.173599554213     0.10867031       2.9571     419.2806     23850.3763               
+    5        1           -0.172235398435     0.11003447       2.9942     414.0826     24149.7738               
+    6        1           -0.172235398435     0.11003447       2.9942     414.0826     24149.7738               
+    7        1           -0.050873144087     0.23139672       6.2966     196.9058     50785.7099               
+    8        1           -0.050873144087     0.23139672       6.2966     196.9058     50785.7099               
+    9        1           -0.011769333715     0.27050053       7.3607     168.4409     59368.0042               
+   10        1           -0.011769333715     0.27050053       7.3607     168.4409     59368.0042               
+----------------------------------------------------------------------------------------------------------------
+Calculating magnetic dipole moment...
+Coordinate system origin (charge, Bohr) = [0.         0.         0.09722946]
+
+Target State index = 1
+Micro state index: 1 to 2
+Calculating g-tensor for multiplicity = 2
+
+Magnetic g-factors (ge = 2.002319):
+      1.985757,       1.985757,       2.002204
+     -0.016562,      -0.016562,      -0.000115 (g-shift)
+       -16.562,        -16.562,         -0.115 (g-shift, ppt)
+end
