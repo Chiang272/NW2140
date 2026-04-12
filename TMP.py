@@ -243,7 +243,13 @@ class PYSCF_ADC:
         self.mo_a = adc.mo_coeff[0]
         self.mo_b = adc.mo_coeff[1]
         self.ncvs = adc.ncvs
-
+        #MPn ref information
+        self.e_corr_MPn = adc.e_corr
+        self.scf_energy = adc.scf_energy
+        self.E_ref_abs= self.e_corr_MPn + self.scf_energy
+        print("e_corr_MPn=",self.e_corr_MPn)
+        print("scf_energy=",self.scf_energy)
+        print("E_ref_abs=" ,self.E_ref_abs)
         #To DO:
         self.nmo = self.nmo_a
         self.mo = self.mo_a
@@ -324,7 +330,7 @@ class PYSCF_ADC:
         
     def make_rdm1s_ee(self):
         #TO DO: make sure nmo_b is always equal nmo_a
-        print("\n\n*****make_rdm1s_ee*****")
+        print("\n*****make_rdm1s_ee*****")
         print("Condsider Ref state in rdm...")
         n_state = len(self.E)
         n_state += 1
@@ -340,6 +346,9 @@ class PYSCF_ADC:
         U = self.U
         P = self.P
         X = self.X
+        spin = self.mol.spin 
+        E_ref_abs = self.E_ref_abs
+
         #Check ref Energy
         if self.E[0] > 0.01:
             self.E = np.insert(self.E, 0, 0)
@@ -347,8 +356,10 @@ class PYSCF_ADC:
             print("Asume E_ref = lowest ADC energy ")
             E_g = self.E[0]
             self.E = np.insert(self.E, 0, E_g)
-        spin = self.mol.spin
-
+        
+        #add UHF and MPn energy
+        self.E += E_ref_abs
+        print("self.E=",self.E)
 
 
         #get S quantum number:
@@ -375,14 +386,20 @@ class PYSCF_ADC:
         #rdm_aa[0,0,:nocc_a,:nocc_a] += np.eye(nocc_a)
         #rdm_bb[0,0,:nocc_b,:nocc_b] += np.eye(nocc_b)
 
-        rdm_aa_ref_ao, rdm_bb_ref_ao = self.mf.make_rdm1()
-        rdm_aa_ref = mo_a.T @ ovlp @ rdm_aa_ref_ao @ ovlp @ mo_a
-        rdm_bb_ref = mo_b.T @ ovlp @ rdm_bb_ref_ao @ ovlp @ mo_b
-        rdm_aa[0,0] = rdm_aa_ref
-        rdm_bb[0,0] = rdm_bb_ref
+        #rdm_aa_ref_ao, rdm_bb_ref_ao = self.mf.make_rdm1()
+        #rdm_aa_ref = mo_a.T @ ovlp @ rdm_aa_ref_ao @ ovlp @ mo_a
+        #rdm_bb_ref = mo_b.T @ ovlp @ rdm_bb_ref_ao @ ovlp @ mo_b
+        #rdm_aa[0,0] = rdm_aa_ref
+        #rdm_bb[0,0] = rdm_bb_ref
+
+        rdm1_ref = self.adc.make_ref_rdm1()
+        rdm_aa[0,0] = rdm1_ref[0]
+        rdm_bb[0,0] = rdm1_ref[1]
+
 
         for i in range(n_state-1):   
             #rdm1_a, rdm1_b = self.make_ref_rdm1s_ee(U[:,i])
+            #accroding to NTO in prism, X should be <0| |i>
             rdm1_a = X[0][i]
             rdm1_b = X[1][i]
             rdm_aa[0,i+1] = rdm1_a
@@ -415,7 +432,7 @@ class PYSCF_ADC:
 
     
     def make_rdm1s_general(self):
-        print("\n\n*****make_rdm1s_general*****")
+        print("\n*****make_rdm1s_general*****")
         #TO DO: make sure nmo_b is always equal nmo_a
         n_state = len(self.E)
         nmo_a = self.nmo_a
@@ -506,7 +523,7 @@ class PYSCF_ADC:
     
 
     def rotate_rdm1s_to_ms(self):
-        print("\n\n*****rotate_rdm1s_to_ms*****")
+        print("\n*****rotate_rdm1s_to_ms*****")
         #TO DO: make sure nmo_b is always equal nmo_a
         rdm_aabb = self.rdm_aabb
         S_old_total = self.S_total
@@ -567,7 +584,7 @@ class PYSCF_ADC:
     
 
     def get_sf_ref(self):
-        print("\n\n*****get_sf_ref*****")
+        print("\n*****get_sf_ref*****")
         rdm_aabb = self.rdm_aabb
         E = self.E
         n_state = len(E)
