@@ -1,6 +1,8 @@
 import sys
 import os
 import numpy as np
+import prism.libsoc.general_somf
+import prism.libsoc.magnetic
 
 np.set_printoptions(threshold=np.inf, linewidth=200)
 
@@ -302,13 +304,43 @@ class PYSCF_ADC:
 
         self.rotate_rdm1s_to_ms()
 
-        E_ref, rdm_aabb_ref, S_ref, Sz_ref = self.get_sf_ref()
-        import prism.libsoc.general_somf
-        en_soc, evec_soc = prism.libsoc.general_somf.state_interaction_soc(self, E_ref, rdm_aabb_ref, S_ref, Sz_ref,soc=self.soc)
+        #Test for single triplet:
+        #self.flip_rdm()
 
-        self.e_tot = en_soc
-        self.print_results_ref()
-        self.print_results()
+        E_ref, rdm_aabb_ref, S_ref, Sz_ref = self.get_sf_ref()
+
+        self.soc.lower()
+        if self.soc == "all":
+            print("Calculate all possible soc approach")
+
+            en_soc_bp,  G_sq_en_bp = self.compute_soc(E_ref, rdm_aabb_ref, S_ref, Sz_ref, "bp")
+            en_soc_dkh1,  G_sq_en_dkh1 = self.compute_soc(E_ref, rdm_aabb_ref, S_ref, Sz_ref, "dkh1")
+            
+            self.e_tot = []
+            self.e_tot.append(en_soc_bp)
+            self.e_tot.append(en_soc_dkh1)
+
+            self.properties["g-factors"] = []
+            self.properties["g-factors"].append(G_sq_en_bp)
+            self.properties["g-factors"].append(G_sq_en_dkh1)
+
+            
+
+        else:
+            en_soc,  G_sq_en = self.compute_soc(E_ref, rdm_aabb_ref, S_ref, Sz_ref, self.soc)
+            self.e_tot = en_soc
+            self.properties["g-factors"] = G_sq_en
+
+
+        
+        return self.e_tot, self.properties
+
+    def compute_soc(self,E_ref, rdm_aabb_ref, S_ref, Sz_ref, soc):
+        import prism.libsoc.general_somf
+        en_soc, evec_soc = prism.libsoc.general_somf.state_interaction_soc(self, E_ref, rdm_aabb_ref, S_ref, Sz_ref,soc=soc)
+
+        self.print_results_ref(en_soc,soc)
+        self.print_results(en_soc,soc)
 
         if self.gtensor is True:
             import prism.libsoc.magnetic
@@ -322,11 +354,11 @@ class PYSCF_ADC:
             print("%14.6f, %14.6f, %14.6f" % (G_sq_en[0], G_sq_en[1], G_sq_en[2]))
             print("%14.6f, %14.6f, %14.6f (g-shift)" % (G_sq_en[0] - ge, G_sq_en[1] - ge, G_sq_en[2] - ge))
             print("%14.3f, %14.3f, %14.3f (g-shift, ppt)" % (1000 * (G_sq_en[0] - ge), 1000 * (G_sq_en[1] - ge), 1000 * (G_sq_en[2] - ge)))
-            self.properties["g-factors"] = G_sq_en
-        print("end")
-        
-        return en_soc, self.properties
+            #self.properties["g-factors"] = G_sq_en
+        else:
+            G_sq_en = 0
 
+        return en_soc,  G_sq_en
         
     def make_rdm1s_ee(self):
         #TO DO: make sure nmo_b is always equal nmo_a
@@ -350,7 +382,8 @@ class PYSCF_ADC:
         E_ref_abs = self.E_ref_abs
 
         #Check ref Energy
-        if self.E[0] > 0.01:
+        if np.abs(self.E[0]) > 0.01:
+            print("Take MPn E_ref as ground state energy ")
             self.E = np.insert(self.E, 0, 0)
         else:
             print("Asume E_ref = lowest ADC energy ")
@@ -497,19 +530,21 @@ class PYSCF_ADC:
 
             # If spec factor too low, spin should be different
             if self.use_P is True:
+                print("Use P to find S quantum number")
                 for i in range(n_state):
                     if P[i] > 0.5:
                         S_old_total[i] = S_old
                     else:
                         S_old_total[i] = S_old + 1
             else:
+                print("Use trdm to find S quantum number")
                 if P[0] > 0.5:
                     S_old_total[0] = S_old
                 else:
                     S_old_total[0] = S_old + 1
                 
                 for i in range(n_state-1):
-                    trdm = rdm_aabb[0,0,i] + rdm_aabb[1,0,i]
+                    trdm = rdm_aabb[0,0,i+1] + rdm_aabb[1,0,i+1]
                     if np.linalg.norm(trdm) < 1:
                         S_old_total[i+1] = S_old_total[0]+1
                     else:
@@ -583,6 +618,24 @@ class PYSCF_ADC:
         return self.rdm_aabb
     
 
+    def flip_rdm(self):
+        print("\n*****flip_rdm*****")
+        rdm_aabb = self.rdm_aabb
+        E = self.E
+        n_state = len(E)
+        S_total = self.S_total
+
+        Ms=np.zeros((n_state,n_state))
+        for I in range(n_state):
+            for J in range(n_state):
+                rdm_sz = 1/2 * ( rdm_aabb[0,I,J] - rdm_aabb[1,I,J] )
+                sz = np.trace(rdm_sz)
+                Ms[I,J] = sz
+
+        sz = np.diagonal(Ms)
+
+
+
     def get_sf_ref(self):
         print("\n*****get_sf_ref*****")
         rdm_aabb = self.rdm_aabb
@@ -613,6 +666,12 @@ class PYSCF_ADC:
 
         #Choice ms as positive minimum
         ms_ref = min((x for x in sz if x > 0), default=None) #Choice ms as positive minimum
+        
+        if ms_ref is None:
+            print("detect ms_ref is None, it should be 0 ")
+            ms_ref = 0
+        print("ms_ref=", ms_ref)
+
         ref_index = []
         for i in range(n_state):
             if (np.abs(sz[i]-ms_ref)) < 1e-5:
@@ -648,7 +707,7 @@ class PYSCF_ADC:
         deg = []
         count2, total_deg = 0,0
         for count1 in range(len(en)):
-            if (en[count1] - en[count2] < 1e-5):
+            if (np.abs(en[count1] - en[count2]) < 1e-5):
                 total_deg +=1
             else:
                 deg.append(total_deg)
@@ -660,27 +719,27 @@ class PYSCF_ADC:
         return deg
 
 
-    def print_results(self):
+    def print_results(self,en_soc,soc):
 
         h2ev = self.hartree_to_ev
         h2cm = self.hartree_to_inv_cm
 
 
-        print("\nSummary of SOC results for")
+        print("\nSummary of SOC results for",soc.upper())
 
 
         print("------------------------------------------------------------------------------------------------------------------")
         print("  State    Degen.        E(total)            dE(a.u.)        dE(eV)      dE(nm)       dE(cm-1)      Osc Str.  ")
         print("------------------------------------------------------------------------------------------------------------------")
 
-        e_gs = self.e_tot[0]
-        e_tot = self.e_tot
+        e_gs = en_soc[0]
+        e_tot = en_soc
 
         n_states = len(e_tot)
 
         for p in range(n_states):
             deg = 1
-            de = self.e_tot[p] - e_gs
+            de = e_tot[p] - e_gs
             de_ev = de * h2ev
             de_cm = de * h2cm
             if p == 0 or abs(de) < 1e-5:
@@ -692,27 +751,27 @@ class PYSCF_ADC:
         print("----------------------------------------------------------------------------------------------------------------")
 
 
-    def print_results_ref(self):
+    def print_results_ref(self,en_soc,soc):
 
         h2ev = self.hartree_to_ev
         h2cm = self.hartree_to_inv_cm
 
 
-        print("\nSummary of SOC results for")
+        print("\nSummary of SOC results for", soc.upper())
 
 
         print("------------------------------------------------------------------------------------------------------------------")
         print("  State    Degen.        E(total)             E(a.u.)         E(eV)         E(nm)       E(cm-1)        Osc Str.  ")
         print("------------------------------------------------------------------------------------------------------------------")
 
-        e_gs = self.e_tot[0]
-        e_tot = self.e_tot
+        e_gs = en_soc[0]
+        e_tot = en_soc
 
         n_states = len(e_tot)
 
         for p in range(n_states):
             deg = 1
-            de = self.e_tot[p] 
+            de = e_tot[p] 
             de_ev = de * h2ev
             de_cm = de * h2cm
             if p == 0 or abs(de) < 1e-5:
