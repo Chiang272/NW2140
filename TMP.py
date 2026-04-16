@@ -700,8 +700,10 @@ class PYSCF_ADC:
         print("Make sure MS=")
         print(Ms)
 
-        if np.all(Ms == np.diag(np.diagonal(Ms))):
-            print("Warnning: Ms may not be diag")
+        if not np.allclose(Ms, np.diag(np.diagonal(Ms)), atol=1e-10):
+            print("Warning: Ms is not diagonal")
+        else:
+            print("Ms is diagonal")
 
         sz = np.diagonal(Ms)
         sz = sz.tolist()
