@@ -3,6 +3,7 @@ import os
 import numpy as np
 import prism.libsoc.general_somf
 import prism.libsoc.magnetic
+import pyscf.dft.LebedevGrid
 
 np.set_printoptions(threshold=np.inf, linewidth=200)
 
@@ -217,6 +218,11 @@ class PYSCF_ADC:
         from pyscf import lib
         self.light_speed = lib.parameters.LIGHT_SPEED
         self.g_free_elec = 2.002319
+        self.kb = 1.3806483e-23 / 4.3597447222060e-18 #(Eh/K)
+        self.mu_B_Eh =  5.7883817982e-5 / self.hartree_to_ev  #Bohr magneton(Eh/T)
+        self.mu_B_erg = 9.27401549e-21
+        self.T_to_G = 10000
+        self.NA = 6.0221367e23 # Avogadro constant
 
         #For SOC
         from pyscf.x2c import x2c
@@ -286,6 +292,40 @@ class PYSCF_ADC:
         self.gtensor = False
         self.origin_type = 'charge'
         self.target_index = 1
+        self.ms_ref_select = None
+
+        # For magnetic susceptibility
+        self.mag_av = False
+        self.sus_av = False
+        self.mag_vec = False
+        self.sus_tensor = False
+
+        self.step_h_s = 0.001 
+
+        ###Powder magnetization
+        Bs_list = []
+        for i in range(15):
+            H = i * 0.5
+            Bs_list.append(H)
+
+        self.Bs_powder_M = Bs_list 
+        self.T_powder_M = [1.8]
+        ###Powder susceptibility
+        T_list = []
+        for i in range(21):
+            T = 14.75 * i + 5
+            T_list.append(T)
+        self.T_powder_chi = T_list
+        self.Bs_powder_chi = [0.1]
+        ###Vector magnetization
+        self.B_vec_M = [0,0,1]
+        self.Bs_vec_M = Bs_list 
+        self.T_vec_M = [1.8]
+        ###Tensor  susceptibility
+        self.B_vec_chi = [0,0,1]
+        self.Bs_vec_chi = [0.1]
+        self.T_vec_chi = [5,100,200,250]
+
 
         #Calculating result
         self.rdm_aabb = None
@@ -386,8 +426,8 @@ class PYSCF_ADC:
                 print(i+1, "=", index_value[0], index_value[1])
 
 
-            self.print_results_ref(en_soc,soc)
-            self.print_results(en_soc,soc)
+        self.print_results_ref(en_soc,soc)
+        self.print_results(en_soc,soc)
 
         if self.gtensor is True:
             import prism.libsoc.magnetic
@@ -404,9 +444,62 @@ class PYSCF_ADC:
             #self.properties["g-factors"] = G_sq_en
         else:
             G_sq_en = 0
+        
+
+        if self.mag_av or  self.sus_av or self.mag_vec or  self.sus_tensor:
+            print("\nCalculating magnetic susceptibility or magnetization...")
+            Mu_sf = prism.libsoc.magnetic.mag_dip(self,rdm_sf,S_ref, origin_type = self.origin_type)
+            Mu = np.einsum('ai,kib,bj->kaj',np.conj(evec_soc).T, Mu_sf, evec_soc)
+            self.compute_sus(en_soc,Mu)
 
         return en_soc,  G_sq_en
-        
+
+    def compute_sus(self,en_soc,Mu):
+
+        # Parameter  
+        h_s =self.step_h_s
+        print("h_s=",h_s,"T")
+
+        #Powder data information
+        print("Import LebedevGrid in pyscf...")
+        Powder_data_xyzw = pyscf.dft.LebedevGrid.MakeAngularGrid_266()
+        print("Number of LebedevGrid point:",len(Powder_data_xyzw))
+
+        ###Powder magnetization
+        if self.mag_av:
+            Bs_list = self.Bs_powder_M
+            T_list  = self.T_powder_M
+            M_av_all = prism.libsoc.magnetic.Powder_magnetization(self,Powder_data_xyzw,Bs_list,T_list,en_soc,Mu,h_s)
+            
+            self.properties["M_av"] = M_av_all
+
+        ###Powder susceptibility
+        if self.sus_av:
+            Bs_list = self.Bs_powder_chi
+            T_list  = self.T_powder_chi
+            chi_av_all = prism.libsoc.magnetic.Powder_susceptibility(self,Powder_data_xyzw,Bs_list,T_list,en_soc,Mu,h_s)
+           
+            self.properties["chi_av"] = chi_av_all
+
+
+        ###Vector magnetization
+        if self.mag_vec:
+            B_vec = self.B_vec_M
+            Bs_list = self.Bs_vec_M
+            T_list  = self.T_vec_M
+            M_xyz_all = prism.libsoc.magnetic.vector_magnetization(self,B_vec,Bs_list,T_list,en_soc,Mu,h_s)
+
+            self.properties["M_xyz_all"] = M_xyz_all
+
+        ###Tensor  susceptibility
+        if self.sus_tensor:
+            B_vec = self.B_vec_chi
+            Bs_list = self.Bs_vec_chi
+            T_list  = self.T_vec_chi
+            chi_T_eval_all = prism.libsoc.magnetic.tensor_susceptibility(self,B_vec,Bs_list,T_list,en_soc,Mu,h_s)
+
+            self.properties["chi_T_eval_all"] = chi_T_eval_all
+
     def make_rdm1s_ee(self):
         #TO DO: make sure nmo_b is always equal nmo_a
         print("\n*****make_rdm1s_ee*****")
@@ -714,11 +807,17 @@ class PYSCF_ADC:
         S_total = [round(elem,2) for elem in S_total ]
 
         #Choice ms as positive minimum
-        ms_ref = min((x for x in sz if x > 0), default=None) #Choice ms as positive minimum
+        if self.ms_ref_select is None:
+            print("Choice ms_ref as positive minimum")
+            ms_ref = min((x for x in sz if x > 0), default=None) #Choice ms as positive minimum
         
-        if ms_ref is None:
-            print("detect ms_ref is None, it should be 0 ")
-            ms_ref = 0
+            if ms_ref is None:
+                print("detect ms_ref is None, it should be 0 ")
+                ms_ref = 0
+        else:
+            print("User define ms_ref")
+            ms_ref = self.ms_ref_select
+
         print("ms_ref=", ms_ref)
 
         ref_index = []
