@@ -281,12 +281,25 @@ class PYSCF_ADC:
                 print("Importing uadc_ee...")
                 self.make_rdm1_eigenvectors = uadc_ee.make_rdm1_eigenvectors
 
+        #determine number of unpair electron in ADC
+        spin = self.mol.spin
+        if self.method_type in ("ea", "ip") :
+            if spin == 0:
+                self.spin_adc = spin+1
+            else:
+                #if unpair electon larger than zeoro, ea will add beta electron?
+                self.spin_adc = spin-1
+
+        elif self.method_type == "ee" :
+            self.spin_adc = spin
+
         #flag
         if self.method_type == "ee":
             self.add_ref_ee = True
         else:
             self.add_ref_ee = False
         self.use_P = True
+        self.P_thresh =  1e-6
         self.soc = "bp"
         self.analyze_evec_soc = False
         self.gtensor = False
@@ -349,6 +362,7 @@ class PYSCF_ADC:
         #self.flip_rdm()
 
         E_ref, rdm_aabb_ref, S_ref, Sz_ref = self.get_sf_ref()
+        print(" ")
 
         self.soc.lower()
         if self.soc == "all":
@@ -518,7 +532,6 @@ class PYSCF_ADC:
         U = self.U
         P = self.P
         X = self.X
-        spin = self.mol.spin 
         E_ref_abs = self.E_ref_abs
 
         #Check ref Energy
@@ -615,7 +628,7 @@ class PYSCF_ADC:
         ovlp = self.mol.intor('cint1e_ovlp_sph')
         U = self.U
         P = self.P
-        spin = self.mol.spin
+        spin_adc = self.spin_adc
 
 
         rdm_aabb = np.zeros((2, n_state, n_state, nmo_b, nmo_b))
@@ -659,26 +672,21 @@ class PYSCF_ADC:
             spin_square, evec_ne = uadc_ee.get_spin_square(self.adc)
             S_old_total = (-1 + ( 1 + 4*spin_square)**(1/2) ) /2 
         else:
-            if self.method_type == "ea" :
-                if spin == 0:
-                    S_old = round((spin+1)/2 , 2) 
-                else:
-                    #if unpair electon larger than zeoro, ea will add beta electron?
-                    S_old = round((spin-1)/2 , 2) 
-            if self.method_type == "ip" :
-                S_old = round(np.abs((spin-1)/2) ,2) 
+            S_old = round(spin_adc/2 , 2) 
 
             # If spec factor too low, spin should be different
             if self.use_P is True:
                 print("Use P to find S quantum number")
+                print("P_thresh=", self.P_thresh) 
                 for i in range(n_state):
-                    if P[i] > 0.5:
+                    if P[i] > self.P_thresh:
                         S_old_total[i] = S_old
                     else:
                         S_old_total[i] = S_old + 1
             else:
                 print("Use trdm to find S quantum number")
-                if P[0] > 0.5:
+                print("P_thresh=", self.P_thresh)
+                if P[0] > self.P_thresh:
                     S_old_total[0] = S_old
                 else:
                     S_old_total[0] = S_old + 1
@@ -740,6 +748,12 @@ class PYSCF_ADC:
         S_total = np.einsum('ai,ib,bj->aj',np.conj(Sz_evec_total).T , np.diag(S_old_total) , Sz_evec_total)
         print("Make sure S_total:")
         print(S_total)
+        if not np.allclose(S_total, np.diag(np.diagonal(S_total)), atol=1e-10):
+            print("Warning: S_total is not diagonal")
+            raise Exception("S_total is not diagonal")
+        else:
+            print("S_total is diagonal")
+
         self.S_total = np.diagonal(S_total)
 
         E_new = np.einsum('ai,ib,bj->aj',np.conj(Sz_evec_total).T , np.diag(E_old_total) , Sz_evec_total)
@@ -782,6 +796,7 @@ class PYSCF_ADC:
         E = self.E
         n_state = len(E)
         S_total = self.S_total
+        spin_adc = self.spin_adc 
 
         Ms=np.zeros((n_state,n_state))
         for I in range(n_state):
@@ -795,6 +810,7 @@ class PYSCF_ADC:
 
         if not np.allclose(Ms, np.diag(np.diagonal(Ms)), atol=1e-10):
             print("Warning: Ms is not diagonal")
+            raise Exception("Ms is not diagonal")
         else:
             print("Ms is diagonal")
 
@@ -824,8 +840,39 @@ class PYSCF_ADC:
         for i in range(n_state):
             if (np.abs(sz[i]-ms_ref)) < 1e-5:
                 ref_index.append(i)
+
+        #Discard unreasonable spin state 
+        print("Discard unreasonable spin state ...")
+        ref_index_S = []
+        #even electron, S sohuld be 0,1,2,3....
+        if spin_adc % 2 == 0:
+            print("even electrons...")
+            for i in range(len(ref_index)):
+                I = ref_index[i]
+                S_check = S_total[I]
+                if abs(S_check % 1 - 0.5) < 1e-8:
+                    print("discard S=%.1f state" %S_check)
+                elif abs(S_check % 1) < 1e-8:    
+                    ref_index_S.append(I)
+                else:
+                    print("discard no .5 .0  S=%.1f state" %S_check)
+            
+        #odd electron, S sohuld be 0.5, 1.5, 2.5, 3.5....
+        else:
+            print("odds electrons...")
+            for i in range(len(ref_index)):
+                I = ref_index[i]
+                S_check = S_total[I]
+                if abs(S_check % 1 - 0.5) < 1e-8:
+                    ref_index_S.append(I)
+                elif abs(S_check % 1) < 1e-8: 
+                    print("discard S=%.1f state" %S_check)
+                else:
+                    print("discard no .5 .0 S=%.1f state" %S_check)
+                
+
         
-        n_state_ref = len(ref_index)
+        n_state_ref = len(ref_index_S)
   
         rdm_aabb_ref = np.zeros((2,n_state_ref, n_state_ref, len(rdm_aabb[0,0,0]),len(rdm_aabb[0,0,0])))
         E_ref = []
@@ -833,12 +880,12 @@ class PYSCF_ADC:
         S_ref = []
         E = E.tolist()
         for i in range(n_state_ref):
-            I = ref_index[i]
+            I = ref_index_S[i]
             E_ref.append(E[I])
             Sz_ref.append(sz[I])
             S_ref.append(S_total[I])
             for j in range(n_state_ref):
-                J = ref_index[j]
+                J = ref_index_S[j]
                 rdm_aabb_ref[:,i,j] += rdm_aabb[:,I,J]
 
         print("roots_old=",n_state)
