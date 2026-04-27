@@ -1,5 +1,6 @@
 import numpy as np
 import math
+import unittest
 import pyscf.gto
 import pyscf.scf
 import pyscf.mcscf
