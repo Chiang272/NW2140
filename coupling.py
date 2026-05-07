@@ -24,14 +24,15 @@ def local_orb_casci(mol,mf,mc):
 
     #Computing CASCI...
     print("\nComputing CASCI...")
-    mc_casci = pyscf.mcscf.CASCI(mf, ncas, mc.nelecas, ncore = mc.ncore)
+    mc_casci = pyscf.mcscf.CASCI(mf, mc.ncas, mc.nelecas, ncore = mc.ncore)
     mc_casci.fcisolver = fci.direct_spin1.FCISolver(mf.mol)
+    mc_casci.fcisolver.nroots = len(mc.e_states)
     mc_casci_results = mc_casci.casci(mo_coeff=mo_new)
     #molden.from_mo(mol, 'test.molden', mc_casci.mo_coeff)
-    if np.abs(mc.e_tot - mc_casci.e_tot) > 1e-6:
-        raise Exception("CASCI change energy")
-    else:
+    if np.allclose(mc.e_states, mc_casci.e_tot, atol=1e-6): # np.abs(mc.e_states - mc_casci.e_tot) > 1e-6:
         print("CASCI host same energy")
+    else:
+        raise Exception("CASCI change energy")
 
     return  mc_casci, mo_new
 
@@ -49,10 +50,12 @@ def h_eff_1e(nevpt):
     e_ref_cas = nevpt.e_ref_cas
     ref_wfn_spin_mult = nevpt.ref_wfn_spin_mult
 
-    bra = wfn[0]
-    ket = wfn[0]
-    bra_ne = ref_nelecas[0]
-    ket_ne = ref_nelecas[0]
+    i= 3
+    print("Using No.", str(i+1) , "state")
+    bra = wfn[3]
+    ket = wfn[3]
+    bra_ne = ref_nelecas[3]
+    ket_ne = ref_nelecas[3]
 
     #a_bra, a_bra_ne = interface.apply_a(bra, ncas, bra_ne, "a")
     a_ket, a_ket_ne = interface.apply_a(ket, ncas, ket_ne, "a")
@@ -81,7 +84,7 @@ def h_eff_1e(nevpt):
         ref_wfn_deg_new.append(1)
         e_ref_cas_new.append(0) #e_ref_cas[0])
         spin_sq = fci.spin_op.spin_square(a_ket_orth[i], ncas, a_ket_ne)[0]
-        #print(spin_sq)
+        print(str(i+1) + "spin_sq=" , spin_sq)
         spin = round((-1) + (np.sqrt(1 + 4 * spin_sq))) / 2
         spin_mult = int(round((2 * spin) + 1))
         ref_wfn_spin_mult_new.append(spin_mult)
