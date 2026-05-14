@@ -36,7 +36,7 @@ def local_orb_casci(mol,mf,mc):
 
     return  mc_casci, mo_new
 
-def h_eff_1e(nevpt):
+def h_eff_1e_ip(nevpt, index_ref = 4):
     print("Update ref wfn with IP...")
     ncas  =  nevpt.ncas
     interface = nevpt.interface
@@ -49,13 +49,24 @@ def h_eff_1e(nevpt):
     ref_wfn_deg = nevpt.ref_wfn_deg
     e_ref_cas = nevpt.e_ref_cas
     ref_wfn_spin_mult = nevpt.ref_wfn_spin_mult
+    #MO
+    ncore = nevpt.ncore
+    ncas = nevpt.ncas
+    nocc = nevpt.nocc
+    mo = nevpt.mo
+    mo_c = mo[:, :ncore].copy()
+    mo_a = mo[:, ncore:nocc].copy()
+    mo_e = mo[:, nocc:].copy()
 
-    i= 3
-    print("Using No.", str(i+1) , "state")
+
+
+    print("Using No.", str(index_ref ) , "state")
+    i = index_ref -1
     bra = wfn[3]
     ket = wfn[3]
     bra_ne = ref_nelecas[3]
     ket_ne = ref_nelecas[3]
+    e_core = e_ref[i] - e_ref_cas[i]
 
     #a_bra, a_bra_ne = interface.apply_a(bra, ncas, bra_ne, "a")
     a_ket, a_ket_ne = interface.apply_a(ket, ncas, ket_ne, "a")
@@ -63,6 +74,41 @@ def h_eff_1e(nevpt):
     #orthogonalize wfn:
     a_ket_orth = GS_orth(nevpt, a_ket)
 
+    #Construct Dyall Hamiltion
+    e_zero = 0
+    from prism.nevpt import integrals
+    h1e = reduce(np.dot, (nevpt.mo.T, nevpt.interface.h1e_ao, nevpt.mo))
+    ccaa = integrals.transform_2e_chem_incore(interface, mo_c, mo_c, mo_a, mo_a)
+    aaaa = integrals.transform_2e_chem_incore(interface, mo_a, mo_a, mo_a, mo_a)
+    caac = integrals.transform_2e_chem_incore(interface, mo_c, mo_a, mo_a, mo_c)
+    h1eff_aa = integrals.compute_effective_1e(nevpt, h1e[ncore:nocc, ncore:nocc], ccaa, caac)
+    
+    #print(aaaa.shape)
+
+    # Apply Hamiltonian on a vector: (H - E_0) |vec>
+    #def apply_H(self, h1eff_act, eri, nelectron, e_zero, vec)
+    
+    a_ket_orth_H = np.zeros_like(a_ket_orth)
+    for i in range(ncas):
+        a_ket_orth_H[i] = interface.apply_H(h1eff_aa, aaaa, a_ket_ne, e_zero, a_ket_orth[i])
+
+    a_ket_orth_H_reshape = a_ket_orth_H.reshape(ncas, -1)
+    a_ket_orth_reshape = a_ket_orth.reshape(ncas, -1)
+    H_dyall = a_ket_orth_reshape @ a_ket_orth_H_reshape.T
+    H_dyall += np.eye(ncas) * e_core
+    nevpt.H_dyall = H_dyall
+    print(H_dyall)
+
+
+    #test interface.apply_H
+    #ket_H = interface.apply_H(h1eff_aa, aaaa, ket_ne, e_zero, ket)
+    #ket_H_reshape = ket_H.reshape(1, -1)
+    #ket_reshape           = ket.reshape(1, -1)
+    #print(ket_reshape @ ket_H_reshape.T)
+    #print("finish")
+    #exit()
+
+    #make sure orthgonal
     #AAA = a_ket_orth.reshape(ncas, -1)
     #rdm_aa = AAA @ AAA.T
     #print("make sure orth")   
@@ -80,9 +126,116 @@ def h_eff_1e(nevpt):
     for i in range(ncas):
         ref_wfn_new.append(a_ket_orth[i])
         ref_nelecas_new.append(a_ket_ne)
-        e_ref_new.append(0) #e_ref[0])
+        e_ref_new.append(H_dyall[i,i]) #e_ref[0])
         ref_wfn_deg_new.append(1)
-        e_ref_cas_new.append(0) #e_ref_cas[0])
+        e_ref_cas_new.append(H_dyall[i,i] - e_core) #e_ref_cas[0])
+        spin_sq = fci.spin_op.spin_square(a_ket_orth[i], ncas, a_ket_ne)[0]
+        print(str(i+1) + "spin_sq=" , spin_sq)
+        spin = round((-1) + (np.sqrt(1 + 4 * spin_sq))) / 2
+        spin_mult = int(round((2 * spin) + 1))
+        ref_wfn_spin_mult_new.append(spin_mult)
+
+    nevpt.ref_wfn = ref_wfn_new
+    nevpt.ref_nelecas = ref_nelecas_new
+    nevpt.e_ref  = e_ref_new
+    nevpt.ref_wfn_deg  = ref_wfn_deg_new
+    nevpt.e_ref_cas = e_ref_cas_new
+    nevpt.ref_wfn_spin_mult = ref_wfn_spin_mult_new
+
+def h_eff_1e_ea(nevpt, index_ref = 4):
+    print("Update ref wfn with IP...")
+    ncas  =  nevpt.ncas
+    interface = nevpt.interface
+    #will change
+    wfn = nevpt.ref_wfn
+    #print("wfn_type=", wfn[0].shape)
+    ref_nelecas = nevpt.ref_nelecas
+    e_ref = nevpt.e_ref 
+    ref_wfn_spin_mult = nevpt.ref_wfn_spin_mult
+    ref_wfn_deg = nevpt.ref_wfn_deg
+    e_ref_cas = nevpt.e_ref_cas
+    ref_wfn_spin_mult = nevpt.ref_wfn_spin_mult
+    #MO
+    ncore = nevpt.ncore
+    ncas = nevpt.ncas
+    nocc = nevpt.nocc
+    mo = nevpt.mo
+    mo_c = mo[:, :ncore].copy()
+    mo_a = mo[:, ncore:nocc].copy()
+    mo_e = mo[:, nocc:].copy()
+
+
+
+    print("Using No.", str(index_ref ) , "state")
+    i = index_ref -1
+    bra = wfn[i]
+    ket = wfn[i]
+    bra_ne = ref_nelecas[i]
+    ket_ne = ref_nelecas[i]
+    e_core = e_ref[i] - e_ref_cas[i]
+
+    #a_bra, a_bra_ne = interface.apply_a(bra, ncas, bra_ne, "a")
+    a_ket, a_ket_ne = interface.apply_cre_a(ket, ncas, ket_ne, "a")
+    
+    #orthogonalize wfn:
+    a_ket_orth = GS_orth(nevpt, a_ket)
+
+    #Construct Dyall Hamiltion
+    e_zero = 0
+    from prism.nevpt import integrals
+    h1e = reduce(np.dot, (nevpt.mo.T, nevpt.interface.h1e_ao, nevpt.mo))
+    ccaa = integrals.transform_2e_chem_incore(interface, mo_c, mo_c, mo_a, mo_a)
+    aaaa = integrals.transform_2e_chem_incore(interface, mo_a, mo_a, mo_a, mo_a)
+    caac = integrals.transform_2e_chem_incore(interface, mo_c, mo_a, mo_a, mo_c)
+    h1eff_aa = integrals.compute_effective_1e(nevpt, h1e[ncore:nocc, ncore:nocc], ccaa, caac)
+    
+    #print(aaaa.shape)
+
+    # Apply Hamiltonian on a vector: (H - E_0) |vec>
+    #def apply_H(self, h1eff_act, eri, nelectron, e_zero, vec)
+    
+    a_ket_orth_H = np.zeros_like(a_ket_orth)
+    for i in range(ncas):
+        a_ket_orth_H[i] = interface.apply_H(h1eff_aa, aaaa, a_ket_ne, e_zero, a_ket_orth[i])
+
+    a_ket_orth_H_reshape = a_ket_orth_H.reshape(ncas, -1)
+    a_ket_orth_reshape = a_ket_orth.reshape(ncas, -1)
+    H_dyall = a_ket_orth_reshape @ a_ket_orth_H_reshape.T
+    H_dyall += np.eye(ncas) * e_core
+    nevpt.H_dyall = H_dyall
+    print("H_dyall=")
+    print(H_dyall)
+
+
+    #test interface.apply_H
+    #ket_H = interface.apply_H(h1eff_aa, aaaa, ket_ne, e_zero, ket)
+    #ket_H_reshape = ket_H.reshape(1, -1)
+    #ket_reshape           = ket.reshape(1, -1)
+    #print(ket_reshape @ ket_H_reshape.T)
+    #print("finish")
+    #exit()
+
+    #make sure orthgonal
+    #AAA = a_ket_orth.reshape(ncas, -1)
+    #rdm_aa = AAA @ AAA.T
+    #print("make sure orth")   
+    #print(rdm_aa)
+    #exit()
+
+    #Update
+    ref_wfn_new = []
+    ref_nelecas_new = []
+    e_ref_new = []
+    ref_wfn_deg_new = [] #np.ones(ncas)
+    e_ref_cas_new = []
+    ref_wfn_spin_mult_new = []
+
+    for i in range(ncas):
+        ref_wfn_new.append(a_ket_orth[i])
+        ref_nelecas_new.append(a_ket_ne)
+        e_ref_new.append(H_dyall[i,i]) #e_ref[0])
+        ref_wfn_deg_new.append(1)
+        e_ref_cas_new.append(H_dyall[i,i] - e_core) #e_ref_cas[0])
         spin_sq = fci.spin_op.spin_square(a_ket_orth[i], ncas, a_ket_ne)[0]
         print(str(i+1) + "spin_sq=" , spin_sq)
         spin = round((-1) + (np.sqrt(1 + 4 * spin_sq))) / 2
