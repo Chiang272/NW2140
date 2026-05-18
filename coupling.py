@@ -145,7 +145,7 @@ def h_eff_1e_ip(nevpt, index_ref = 4):
     nevpt.ref_wfn_spin_mult = ref_wfn_spin_mult_new
 
 def h_eff_1e_ea(nevpt, index_ref = 4):
-    print("Update ref wfn with IP...")
+    print("Update ref wfn with EA...")
     ncas  =  nevpt.ncas
     interface = nevpt.interface
     #will change
