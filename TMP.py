@@ -897,6 +897,7 @@ class PYSCF_ADC:
         print("E_ref=",E_ref)
 
         print("set up xmol, contr_coeff")
+        print("max_memory_soc =", self.max_memory_soc)
         from pyscf.x2c import x2c
         self.mol.max_memory = self.max_memory_soc
         self.xmol, self.contr_coeff = x2c.X2C(self.mol).get_xmol()
