@@ -225,8 +225,10 @@ class PYSCF_ADC:
         self.NA = 6.0221367e23 # Avogadro constant
 
         #For SOC
-        from pyscf.x2c import x2c
-        self.xmol, self.contr_coeff = x2c.X2C(mf.mol).get_xmol()
+        self.max_memory_soc = mf.mol.max_memory
+        #from pyscf.x2c import x2c
+        self.xmol = None 
+        self.contr_coeff = None
 
 
         self.nmo = mf.mo_coeff.shape[1]
@@ -893,6 +895,11 @@ class PYSCF_ADC:
         print("S_ref=",S_ref)
         print("Sz_ref=",Sz_ref)
         print("E_ref=",E_ref)
+
+        print("set up xmol, contr_coeff")
+        from pyscf.x2c import x2c
+        self.mol.max_memory = self.max_memory_soc
+        self.xmol, self.contr_coeff = x2c.X2C(self.mol).get_xmol()
 
         return E_ref, rdm_aabb_ref, S_ref, Sz_ref
 
