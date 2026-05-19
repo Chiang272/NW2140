@@ -28,13 +28,28 @@ def local_orb_casci(mol,mf,mc):
     print("\nComputing CASCI...")
     mc_casci = pyscf.mcscf.CASCI(mf, mc.ncas, mc.nelecas, ncore = mc.ncore)
     mc_casci.fcisolver = fci.direct_spin1.FCISolver(mf.mol)
-    mc_casci.fcisolver.nroots = len(mc.e_states)
+    if hasattr(mc, "e_states"):
+        print("State-averge reference")
+        mc_casci.fcisolver.nroots = len(mc.e_states)
+    else:
+        print("State-specific reference")
+        mc_casci.fcisolver.nroots = 1
     mc_casci_results = mc_casci.casci(mo_coeff=mo_new)
     #molden.from_mo(mol, 'test.molden', mc_casci.mo_coeff)
-    if np.allclose(mc.e_states, mc_casci.e_tot, atol=1e-6): # np.abs(mc.e_states - mc_casci.e_tot) > 1e-6:
-        print("CASCI host same energy")
+    if hasattr(mc, "e_states"):
+        if np.allclose(mc.e_states, mc_casci.e_tot, atol=1e-6): # np.abs(mc.e_states - mc_casci.e_tot) > 1e-6:
+            print("mc.e_states=",mc.e_states)
+            print("mc_casci.e_tot=",mc_casci.e_tot)
+            print("CASCI host same energy")
+        else:
+            raise Exception("CASCI change energy")
     else:
-        raise Exception("CASCI change energy")
+        if np.allclose(mc.e_tot, mc_casci.e_tot, atol=1e-6): # np.abs(mc.e_states - mc_casci.e_tot) > 1e-6:
+            print("mc.e_tot=", mc.e_tot)
+            print("mc_casci.e_tot=", mc_casci.e_tot)
+            print("CASCI host same energy")
+        else:
+            raise Exception("CASCI change energy")
 
     return  mc_casci, mo_new
 
@@ -64,10 +79,10 @@ def h_eff_1e_ip(nevpt, index_ref = 4):
 
     print("Using No.", str(index_ref ) , "state")
     i = index_ref -1
-    bra = wfn[3]
-    ket = wfn[3]
-    bra_ne = ref_nelecas[3]
-    ket_ne = ref_nelecas[3]
+    bra = wfn[i]
+    ket = wfn[i]
+    bra_ne = ref_nelecas[i]
+    ket_ne = ref_nelecas[i]
     e_core = e_ref[i] - e_ref_cas[i]
 
     #a_bra, a_bra_ne = interface.apply_a(bra, ncas, bra_ne, "a")
