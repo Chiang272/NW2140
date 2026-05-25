@@ -302,6 +302,7 @@ class PYSCF_ADC:
             self.add_ref_ee = False
         self.use_P = True
         self.P_thresh =  1e-6
+        self.deg_atol = 1e-5
         self.soc = "bp"
         self.analyze_evec_soc = False
         self.gtensor = False
@@ -718,7 +719,7 @@ class PYSCF_ADC:
         #Calculating ms by using rdm_aabb
         Sz_en_tot = np.zeros(n_state)
         Sz_evec_total = np.zeros((n_state,n_state))
-        deg_list = self.degeneracy_list(E_old_total)
+        deg_list = self.degeneracy_list(E_old_total,  atol= self.deg_atol)
         print("deg_list=",deg_list)
 
         Ms_total = np.zeros((n_state,n_state))
@@ -750,7 +751,7 @@ class PYSCF_ADC:
         S_total = np.einsum('ai,ib,bj->aj',np.conj(Sz_evec_total).T , np.diag(S_old_total) , Sz_evec_total)
         print("Make sure S_total:")
         print(S_total)
-        if not np.allclose(S_total, np.diag(np.diagonal(S_total)), atol=1e-6):
+        if not np.allclose(S_total, np.diag(np.diagonal(S_total)), atol=1e-6, rtol=0):
             print("Warning: S_total is not diagonal")
             #raise Exception("S_total is not diagonal")
         else:
@@ -762,7 +763,7 @@ class PYSCF_ADC:
         print("Make sure E:")
         print(E_new)
         E_new = np.diagonal(E_new)
-        if np.allclose(E_old_total, E_new):
+        if np.allclose(E_old_total, E_new, rtol=0):
             print("Energy is same after rotation")
             self.E = E_new
         else:
@@ -810,7 +811,7 @@ class PYSCF_ADC:
         print("Make sure MS=")
         print(Ms)
 
-        if not np.allclose(Ms, np.diag(np.diagonal(Ms)), atol=1e-10):
+        if not np.allclose(Ms, np.diag(np.diagonal(Ms)), atol=1e-10, rtol=0):
             print("Warning: Ms is not diagonal")
             raise Exception("Ms is not diagonal")
         else:
@@ -905,12 +906,14 @@ class PYSCF_ADC:
         return E_ref, rdm_aabb_ref, S_ref, Sz_ref
 
 
-    def degeneracy_list(self,en):
+    def degeneracy_list(self,en, atol= 1e-5):
+
+        print("degeneracy_atol =", atol)
 
         deg = []
         count2, total_deg = 0,0
         for count1 in range(len(en)):
-            if (np.abs(en[count1] - en[count2]) < 1e-5):
+            if (np.abs(en[count1] - en[count2]) < atol):
                 total_deg +=1
             else:
                 deg.append(total_deg)
