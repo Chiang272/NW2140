@@ -309,6 +309,7 @@ class PYSCF_ADC:
         self.origin_type = 'charge'
         self.target_index = 1
         self.ms_ref_select = None
+        self.ignore_Ms_diag = False
 
         # For magnetic susceptibility
         self.mag_av = False
@@ -751,7 +752,7 @@ class PYSCF_ADC:
         S_total = np.einsum('ai,ib,bj->aj',np.conj(Sz_evec_total).T , np.diag(S_old_total) , Sz_evec_total)
         print("Make sure S_total:")
         print(S_total)
-        if not np.allclose(S_total, np.diag(np.diagonal(S_total)), atol=1e-6, rtol=0):
+        if not np.allclose(S_total, np.diag(np.diagonal(S_total)), atol=1e-7, rtol=0):
             print("Warning: S_total is not diagonal")
             #raise Exception("S_total is not diagonal")
         else:
@@ -763,7 +764,7 @@ class PYSCF_ADC:
         print("Make sure E:")
         print(E_new)
         E_new = np.diagonal(E_new)
-        if np.allclose(E_old_total, E_new, rtol=0):
+        if np.allclose(E_old_total, E_new, atol=1e-7, rtol=0):
             print("Energy is same after rotation")
             self.E = E_new
         else:
@@ -813,7 +814,10 @@ class PYSCF_ADC:
 
         if not np.allclose(Ms, np.diag(np.diagonal(Ms)), atol=1e-10, rtol=0):
             print("Warning: Ms is not diagonal")
-            raise Exception("Ms is not diagonal")
+            if self.ignore_Ms_diag:
+                print("ignore_Ms_diag")
+            else:
+                raise Exception("Ms is not diagonal")
         else:
             print("Ms is diagonal")
 
