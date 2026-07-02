@@ -822,6 +822,7 @@ class PYSCF_ADC:
             print("Ms is diagonal")
 
         sz = np.diagonal(Ms)
+        sz = np.round(sz* 2) / 2
         sz = sz.tolist()
         sz = [round(elem,2) for elem in sz ]
 

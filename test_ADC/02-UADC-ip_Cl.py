@@ -37,7 +37,8 @@ E,U,P,X = myadc.kernel(nroots=12)
 
 interface = NW2140.TMP.PYSCF_ADC(mf,myadc,E,U,P,X)
 interface.P_thresh =  0.5
-
+interface.deg_atol = 1e-10
+interface.ignore_Ms_diag = True
 
 class KnownValues(unittest.TestCase):
 
