@@ -487,7 +487,7 @@ class PYSCF_ADC:
         if self.mag_av:
             Bs_list = self.Bs_powder_M
             T_list  = self.T_powder_M
-            M_av_all = prism.libsoc.magnetic.Powder_magnetization(self,Powder_data_xyzw,Bs_list,T_list,en_soc,Mu,h_s)
+            M_av_all = prism.libsoc.magnetic.powder_magnetization(self,Powder_data_xyzw,Bs_list,T_list,en_soc,Mu,h_s)
             
             self.properties["M_av"] = M_av_all
 
@@ -495,7 +495,7 @@ class PYSCF_ADC:
         if self.sus_av:
             Bs_list = self.Bs_powder_chi
             T_list  = self.T_powder_chi
-            chi_av_all = prism.libsoc.magnetic.Powder_susceptibility(self,Powder_data_xyzw,Bs_list,T_list,en_soc,Mu,h_s)
+            chi_av_all = prism.libsoc.magnetic.powder_susceptibility(self,Powder_data_xyzw,Bs_list,T_list,en_soc,Mu,h_s)
            
             self.properties["chi_av"] = chi_av_all
 
