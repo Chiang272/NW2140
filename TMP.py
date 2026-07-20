@@ -365,15 +365,15 @@ class PYSCF_ADC:
         #Test for single triplet:
         #self.flip_rdm()
 
-        E_ref, rdm_aabb_ref, S_ref, Sz_ref = self.get_sf_ref()
+        E_ref, rdm_aabb_ref, S_ref,  ms_ref = self.get_sf_ref()
         print(" ")
 
         self.soc.lower()
         if self.soc == "all":
             print("Calculate all possible soc approach")
 
-            en_soc_bp,  G_sq_en_bp = self.compute_soc(E_ref, rdm_aabb_ref, S_ref, Sz_ref, "bp")
-            en_soc_dkh1,  G_sq_en_dkh1 = self.compute_soc(E_ref, rdm_aabb_ref, S_ref, Sz_ref, "dkh1")
+            en_soc_bp,  G_sq_en_bp = self.compute_soc(E_ref, rdm_aabb_ref, S_ref,  ms_ref, "bp")
+            en_soc_dkh1,  G_sq_en_dkh1 = self.compute_soc(E_ref, rdm_aabb_ref, S_ref,  ms_ref, "dkh1")
             
             self.e_tot = []
             self.e_tot.append(en_soc_bp)
@@ -386,7 +386,7 @@ class PYSCF_ADC:
             
 
         else:
-            en_soc,  G_sq_en = self.compute_soc(E_ref, rdm_aabb_ref, S_ref, Sz_ref, self.soc)
+            en_soc,  G_sq_en = self.compute_soc(E_ref, rdm_aabb_ref, S_ref,  ms_ref, self.soc)
             self.e_tot = en_soc
             self.properties["g-factors"] = G_sq_en
 
@@ -394,9 +394,9 @@ class PYSCF_ADC:
         
         return self.e_tot, self.properties
 
-    def compute_soc(self,E_ref, rdm_aabb_ref, S_ref, Sz_ref, soc):
+    def compute_soc(self,E_ref, rdm_aabb_ref, S_ref,  ms_ref, soc):
         import prism.libsoc.general_somf
-        en_soc, evec_soc = prism.libsoc.general_somf.state_interaction_soc(self, E_ref, rdm_aabb_ref, S_ref, Sz_ref,soc=soc)
+        en_soc, evec_soc = prism.libsoc.general_somf.state_interaction_soc(self, E_ref, rdm_aabb_ref, S_ref,  ms_ref, soc)
 
         if self.analyze_evec_soc:
             population = evec_soc * np.conj(evec_soc)
@@ -884,13 +884,11 @@ class PYSCF_ADC:
   
         rdm_aabb_ref = np.zeros((2,n_state_ref, n_state_ref, len(rdm_aabb[0,0,0]),len(rdm_aabb[0,0,0])))
         E_ref = []
-        Sz_ref = []
         S_ref = []
         E = E.tolist()
         for i in range(n_state_ref):
             I = ref_index_S[i]
             E_ref.append(E[I])
-            Sz_ref.append(sz[I])
             S_ref.append(S_total[I])
             for j in range(n_state_ref):
                 J = ref_index_S[j]
@@ -899,7 +897,7 @@ class PYSCF_ADC:
         print("roots_old=",n_state)
         print("roots_ref=",n_state_ref)
         print("S_ref=",S_ref)
-        print("Sz_ref=",Sz_ref)
+        print("ms_ref=", ms_ref)
         print("E_ref=",E_ref)
 
         print("set up xmol, contr_coeff")
@@ -908,7 +906,7 @@ class PYSCF_ADC:
         self.mol.max_memory = self.max_memory_soc
         self.xmol, self.contr_coeff = x2c.X2C(self.mol).get_xmol()
 
-        return E_ref, rdm_aabb_ref, S_ref, Sz_ref
+        return E_ref, rdm_aabb_ref, S_ref, ms_ref
 
 
     def degeneracy_list(self,en, atol= 1e-5):
