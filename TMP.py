@@ -394,6 +394,7 @@ class PYSCF_ADC:
         
         return self.e_tot, self.properties
 
+
     def compute_soc(self,E_ref, rdm_aabb_ref, S_ref,  ms_ref, soc):
         import prism.libsoc.general_somf
         en_soc, evec_soc = prism.libsoc.general_somf.state_interaction_soc(self, E_ref, rdm_aabb_ref, S_ref,  ms_ref, soc)
@@ -472,6 +473,7 @@ class PYSCF_ADC:
 
         return en_soc,  G_sq_en
 
+
     def compute_sus(self,en_soc,Mu):
 
         # Parameter  
@@ -517,6 +519,7 @@ class PYSCF_ADC:
             chi_T_eval_all = prism.libsoc.magnetic.tensor_susceptibility(self,B_vec,Bs_list,T_list,en_soc,Mu,h_s)
 
             self.properties["chi_T_eval_all"] = chi_T_eval_all
+
 
     def make_rdm1s_ee(self):
         #TO DO: make sure nmo_b is always equal nmo_a
@@ -793,7 +796,6 @@ class PYSCF_ADC:
         sz = np.diagonal(Ms)
 
 
-
     def get_sf_ref(self):
         print("\n*****get_sf_ref*****")
         rdm_aabb = self.rdm_aabb
@@ -990,6 +992,52 @@ class PYSCF_ADC:
                 print("%5d       %2d      %20.12f %14.8f %12.4f %12.4f %14.4f   %12s" % ((p+1), deg, e_tot[p], de, de_ev, de_nm, de_cm, "  "))
 
         print("----------------------------------------------------------------------------------------------------------------")
+
+    def kernel_ms0(self):
+        print("This is computed by kernel_ms0")
+        print("Collect necessary information for SOC")
+        if self.add_ref_ee is True:
+            print("employ make_rdm1s_ee")
+            self.make_rdm1s_ee()
+        else:
+            print("employ make_rdm1s_general")
+            self.make_rdm1s_general()
+
+        self.rotate_rdm1s_to_ms()
+
+        #Test for single triplet:
+        #self.flip_rdm()
+
+        exit()
+
+        E_ref, rdm_aabb_ref, S_ref,  ms_ref = self.get_sf_ref()
+        print(" ")
+
+        self.soc.lower()
+        if self.soc == "all":
+            print("Calculate all possible soc approach")
+
+            en_soc_bp,  G_sq_en_bp = self.compute_soc(E_ref, rdm_aabb_ref, S_ref,  ms_ref, "bp")
+            en_soc_dkh1,  G_sq_en_dkh1 = self.compute_soc(E_ref, rdm_aabb_ref, S_ref,  ms_ref, "dkh1")
+            
+            self.e_tot = []
+            self.e_tot.append(en_soc_bp)
+            self.e_tot.append(en_soc_dkh1)
+
+            self.properties["g-factors"] = []
+            self.properties["g-factors"].append(G_sq_en_bp)
+            self.properties["g-factors"].append(G_sq_en_dkh1)
+
+            
+
+        else:
+            en_soc,  G_sq_en = self.compute_soc(E_ref, rdm_aabb_ref, S_ref,  ms_ref, self.soc)
+            self.e_tot = en_soc
+            self.properties["g-factors"] = G_sq_en
+
+        print("This is computed by kernel_ms0")
+        
+        return self.e_tot, self.properties
 
 
 
