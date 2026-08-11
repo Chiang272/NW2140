@@ -4,8 +4,88 @@ import numpy as np
 import prism.libsoc.general_somf
 import prism.libsoc.magnetic
 import pyscf.dft.LebedevGrid
+import csv
 
 np.set_printoptions(threshold=np.inf, linewidth=200)
+def collect_adc(E,U,P,X):
+
+    print("\nSave E,U,P,X as csv file...")
+    input_file = os.path.splitext(os.path.basename(sys.argv[0]))[0]
+    print("file name:"+ "_" +input_file+ ".csv\n")
+    with open("E_" +input_file+ ".csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerows(E.reshape(-1, 1).tolist()) 
+
+    with open("U_" +input_file+ ".csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerows(U.tolist())  
+
+    with open("P_" +input_file+ ".csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerows(P.reshape(-1, 1).tolist())  
+
+    with open("Xa_" +input_file+ ".csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerows(X[0].tolist())  
+    
+    with open("Xb_" +input_file+ ".csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerows(X[1].tolist()) 
+    
+
+def read_adc(E_name, U_name, P_name, Xa_name, Xb_name):
+
+    print("\nLoad E,U,P,X from csv file...")
+    print("E="+E_name+".csv")
+    print("U="+U_name+".csv")
+    print("P="+U_name+".csv")
+    print("Xa="+Xa_name+".csv")
+    print("Xb="+Xb_name+".csv\n")
+
+    E = []
+    with open(E_name+".csv", "r") as f:
+        reader = csv.reader(f)
+        for row in reader:
+            E.append(float(row[0]))
+    E = np.array(E)
+
+
+
+    with open(U_name+".csv", "r") as f:
+        reader = csv.reader(f)
+        U = [[float(x) for x in row] for row in reader]
+    U = np.array(U)
+
+
+
+    P = []
+    with open(P_name+".csv", "r") as f:
+        reader = csv.reader(f)
+        for row in reader:
+            P.append(float(row[0]))
+    P = np.array(P)
+
+
+
+    with open(Xa_name+".csv", "r") as f:
+        reader = csv.reader(f)
+        Xa = [[float(x) for x in row] for row in reader]
+    Xa = np.array(Xa)
+
+
+
+    with open(Xb_name+".csv", "r") as f:
+        reader = csv.reader(f)
+        Xb = [[float(x) for x in row] for row in reader]
+    Xb = np.array(Xb)
+
+
+    X = []
+    X.append(Xa)
+    X.append(Xb)
+
+    return E,U,P,X
+
 
 class flag:
 
