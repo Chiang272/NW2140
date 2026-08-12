@@ -5,9 +5,10 @@ import prism.libsoc.general_somf
 import prism.libsoc.magnetic
 import pyscf.dft.LebedevGrid
 import csv
+import pickle
 
 np.set_printoptions(threshold=np.inf, linewidth=200)
-def collect_adc(E,U,P,X):
+def collect_adc(adc,E,U,P,X):
 
     print("\nSave E,U,P,X as csv file...")
     input_file = os.path.splitext(os.path.basename(sys.argv[0]))[0]
@@ -30,17 +31,36 @@ def collect_adc(E,U,P,X):
     
     with open("Xb_" +input_file+ ".csv", "w", newline="") as f:
         writer = csv.writer(f)
-        writer.writerows(X[1].tolist()) 
+        writer.writerows(X[1].tolist())
+
+    print("save t1, t2....") 
+    with open(input_file+".pkl", "wb") as f:
+        pickle.dump({
+        "t2":           adc.t2,
+        "t1":           adc.t1,
+        "e_corr":       adc.e_corr,
+        "scf_energy":   adc.scf_energy
+         }, f)
+
     
 
-def read_adc(E_name, U_name, P_name, Xa_name, Xb_name):
+def read_adc(adc, adc_name,E_name, U_name, P_name, Xa_name, Xb_name):
 
-    print("\nLoad E,U,P,X from csv file...")
+    print("\nLoad adc, E,U,P,X from csv file...")
+    print("adc_name="+adc_name+".pkl")
     print("E="+E_name+".csv")
     print("U="+U_name+".csv")
     print("P="+U_name+".csv")
     print("Xa="+Xa_name+".csv")
     print("Xb="+Xb_name+".csv\n")
+
+    with open(adc_name + ".pkl", "rb") as f:
+        data = pickle.load(f)
+
+    adc.t2 = data["t2"]
+    adc.t1 = data["t1"] 
+    adc.e_corr = data["e_corr"]
+    adc.scf_energy = data["scf_energy"]   
 
     E = []
     with open(E_name+".csv", "r") as f:
@@ -318,6 +338,7 @@ class PYSCF_ADC:
 
         #ADC information
         self.adc = adc
+        self.method_type = adc.method_type.lower()
         self.adc.U = U #For uadc_ee.get_spin_square(self.adc) 
         self.U = U
         self.E = E
@@ -344,7 +365,7 @@ class PYSCF_ADC:
         self.nmo = self.nmo_a
         self.mo = self.mo_a
 
-        self.method_type = adc.method_type.lower()
+        
         if self.ncvs:
             print("Importing uadc_ip_cvs instead of uadc_ip...")
             from pyscf.adc import uadc_ip_cvs
