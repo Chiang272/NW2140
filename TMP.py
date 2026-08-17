@@ -6,6 +6,7 @@ import prism.libsoc.magnetic
 import pyscf.dft.LebedevGrid
 import csv
 import pickle
+import h5py
 
 np.set_printoptions(threshold=np.inf, linewidth=200)
 def collect_adc(adc,E,U,P,X):
@@ -13,17 +14,28 @@ def collect_adc(adc,E,U,P,X):
     print("\nSave E,U,P,X,t1,t2... as csv file...")
     input_file = os.path.splitext(os.path.basename(sys.argv[0]))[0]
     print("file name:"+ "_" +input_file+ ".pkl\n")
-    with open(input_file+".pkl", "wb") as f:
-        pickle.dump({
-        "t2":           adc.t2,
-        "t1":           adc.t1,
-        "e_corr":       adc.e_corr,
-        "scf_energy":   adc.scf_energy,
-        "E" :E,
-        "U" :U,
-        "P" :P,
-        "X" :X
-         }, f)
+    #with open(input_file+".pkl", "wb") as f:
+    #    pickle.dump({
+    #    "t2":           adc.t2,
+    #    "t1":           adc.t1,
+    #    "e_corr":       adc.e_corr,
+    #    "scf_energy":   adc.scf_energy,
+    #    "E" :E,
+    #    "U" :U,
+    #    "P" :P,
+    #    "X" :X
+    #     }, f)
+
+    with h5py.File(input_file + ".h5", "w") as f:
+        f.create_dataset("t1", data=adc.t1)
+        f.create_dataset("t2", data=adc.t2)
+        f.create_dataset("E", data=E)
+        f.create_dataset("U", data=U)
+        f.create_dataset("P", data=P)
+        f.create_dataset("X", data=X)
+
+        f.attrs["e_corr"] = adc.e_corr
+        f.attrs["scf_energy"] = adc.scf_energy
 
     
 
