@@ -59,6 +59,19 @@ def read_adc(adc, adc_name):
 
     return E,U,P,X
 
+def read_sf(sf_name):
+
+    print("\nLoad E_ref, rdm_aabb_ref, S_ref, ms_ref...")
+    print("file name:"+ "_" +sf_name+ ".h5\n")
+    with h5py.File(sf_name + ".h5", "r") as f:
+        E_ref        = f["E_ref"][:]
+        rdm_aabb_ref = f["rdm_aabb_ref"][:]
+        S_ref        = f["S_ref"][:]
+        ms_ref       = f["ms_ref"][()]
+        mo           = f["mo"][:]
+
+    return E_ref, rdm_aabb_ref, S_ref, ms_ref, mo
+
 
 class flag:
 
@@ -284,8 +297,7 @@ class PYSCF_ADC:
         self.contr_coeff = None
 
 
-        self.nmo = mf.mo_coeff.shape[1]
-        self.mo = None   
+        self.nmo = mf.mo_coeff.shape[1]  
         self.mol = mf.mol
         self.mf = mf
 
@@ -358,6 +370,7 @@ class PYSCF_ADC:
         self.P_thresh =  1e-6
         self.deg_atol = 1e-5
         self.soc = "bp"
+        self.save_sf = False
         self.analyze_evec_soc = False
         self.gtensor = False
         self.origin_type = 'charge'
@@ -404,7 +417,6 @@ class PYSCF_ADC:
         self.S_total = None
         self.properties = {}  
 
-    
     def kernel(self):
         print("Collect necessary information for SOC")
         if self.add_ref_ee is True:
@@ -414,21 +426,33 @@ class PYSCF_ADC:
             print("employ make_rdm1s_general")
             self.make_rdm1s_general()
 
+        sys.stdout.flush()
+
         self.rotate_rdm1s_to_ms()
+
+        sys.stdout.flush()
 
         #Test for single triplet:
         #self.flip_rdm()
 
         E_ref, rdm_aabb_ref, S_ref,  ms_ref = self.get_sf_ref()
+
+        sys.stdout.flush()
+
         print(" ")
+
+        if self.save_sf:
+            self.collect_sf(E_ref, rdm_aabb_ref, S_ref, ms_ref, self.mo)
+
 
         self.soc.lower()
         if self.soc == "all":
             print("Calculate all possible soc approach")
 
             en_soc_bp,  G_sq_en_bp = self.compute_soc(E_ref, rdm_aabb_ref, S_ref,  ms_ref, "bp")
+            sys.stdout.flush()
             en_soc_dkh1,  G_sq_en_dkh1 = self.compute_soc(E_ref, rdm_aabb_ref, S_ref,  ms_ref, "dkh1")
-            
+            sys.stdout.flush()
             self.e_tot = []
             self.e_tot.append(en_soc_bp)
             self.e_tot.append(en_soc_dkh1)
@@ -441,6 +465,7 @@ class PYSCF_ADC:
 
         else:
             en_soc,  G_sq_en = self.compute_soc(E_ref, rdm_aabb_ref, S_ref,  ms_ref, self.soc)
+            sys.stdout.flush()
             self.e_tot = en_soc
             self.properties["g-factors"] = G_sq_en
 
@@ -964,6 +989,31 @@ class PYSCF_ADC:
 
         return E_ref, rdm_aabb_ref, S_ref, ms_ref
 
+    def collect_sf(self, E_ref, rdm_aabb_ref, S_ref, ms_ref, mo):
+
+        print("\nSave E_ref, rdm_aabb_ref, S_ref, ms_ref... as csv file...")
+        input_file = os.path.splitext(os.path.basename(sys.argv[0]))[0]
+        print("file name:"+input_file+ ".h5\n")
+        #with open(input_file+".pkl", "wb") as f:
+        #    pickle.dump({
+        #    "t2":           adc.t2,
+        #    "t1":           adc.t1,
+        #    "e_corr":       adc.e_corr,
+        #    "scf_energy":   adc.scf_energy,
+        #    "E" :E,
+        #    "U" :U,
+        #    "P" :P,
+        #    "X" :X
+        #     }, f)
+
+        with h5py.File(input_file + ".h5", "w") as f:
+            f.create_dataset("E_ref", data=E_ref)
+            f.create_dataset("rdm_aabb_ref", data=rdm_aabb_ref)
+            f.create_dataset("S_ref", data=S_ref)
+            f.create_dataset("ms_ref", data=ms_ref)
+            f.create_dataset("mo", data=mo)
+
+
 
     def degeneracy_list(self,en, atol= 1e-5):
 
@@ -1094,6 +1144,286 @@ class PYSCF_ADC:
         return self.e_tot, self.properties
 
 
+
+
+class SF_OBJECT:
+    def __init__(self,mf, E_ref, rdm_aabb_ref, S_ref,  ms_ref, mo):
+        print("\nImport spin-free object...")
+        import prism.lib.logger as logger
+        self.stdout = mf.mol.stdout
+        self.verbose = 4
+        log = logger.Logger(self.stdout, self.verbose)
+        self.log = log
+        from pyscf.tools import molden
+        self.molden = molden
+
+        # General info
+        # Unit conversions
+        self.hartree_to_ev = 27.2113862459817
+        self.hartree_to_inv_cm = 219474.63136314
+        # Constants
+        from pyscf import lib
+        self.light_speed = lib.parameters.LIGHT_SPEED
+        self.g_free_elec = 2.002319
+        self.kb = 1.3806483e-23 / 4.3597447222060e-18 #(Eh/K)
+        self.mu_B_Eh =  5.7883817982e-5 / self.hartree_to_ev  #Bohr magneton(Eh/T)
+        self.mu_B_erg = 9.27401549e-21
+        self.T_to_G = 10000
+        self.NA = 6.0221367e23 # Avogadro constant
+
+        #For SOC
+        self.max_memory_soc = mf.mol.max_memory
+        #from pyscf.x2c import x2c
+        self.xmol = None 
+        self.contr_coeff = None
+
+
+        self.nmo = mf.mo_coeff.shape[1]  
+        self.mol = mf.mol
+        self.mf = mf
+
+        #ADC information
+        #self.adc = adc
+        #self.method_type = adc.method_type.lower()
+        #self.adc.U = U #For uadc_ee.get_spin_square(self.adc) 
+        #self.U = U
+        #self.E = E
+        #self.P = P
+        #self.X = X
+        self.roots = len(E_ref)
+        #self.nocc_a = adc.nocc_a
+        #self.nocc_b = adc.nocc_b
+        #self.nvir_a = adc.nvir_a
+        #self.nvir_b = adc.nvir_b
+        #self.nmo_a = adc.nocc_a + adc.nvir_a
+        #self.nmo_b = adc.nocc_b + adc.nvir_b
+        #self.mo_a = adc.mo_coeff[0]
+        #self.mo_b = adc.mo_coeff[1]
+        #self.ncvs = adc.ncvs
+        #MPn ref information
+        #self.e_corr_MPn = adc.e_corr
+        #self.scf_energy = adc.scf_energy
+        #self.E_ref_abs= self.e_corr_MPn + self.scf_energy
+        #print("e_corr_MPn=",self.e_corr_MPn)
+        #print("scf_energy=",self.scf_energy)
+        #print("E_ref_abs=" ,self.E_ref_abs)
+
+        #SOC:
+        self.nmo = len(rdm_aabb_ref[0,0,0,0])
+        self.mo = mo
+        self.E_ref = E_ref
+        self.rdm_aabb_ref = rdm_aabb_ref
+        self.S_ref = S_ref
+        self.ms_ref = ms_ref
+        self.soc = "bp"
+        self.analyze_evec_soc = True
+
+        print("set up xmol, contr_coeff")
+        print("max_memory_soc =", self.max_memory_soc)
+        from pyscf.x2c import x2c
+        self.mol.max_memory = self.max_memory_soc
+        self.xmol, self.contr_coeff = x2c.X2C(self.mol).get_xmol()
+
+        
+        #if self.ncvs:
+        #    print("Importing uadc_ip_cvs instead of uadc_ip...")
+        #    from pyscf.adc import uadc_ip_cvs
+        #    self.make_rdm1_eigenvectors = uadc_ip_cvs.make_rdm1_eigenvectors
+        #else:
+        #    if self.method_type == "ea" :
+        #        print("Importing uadc_ea...")
+        #        from pyscf.adc import uadc_ea
+        #        self.make_rdm1_eigenvectors = uadc_ea.make_rdm1_eigenvectors
+        #    elif self.method_type == "ip" :
+        #        from pyscf.adc import uadc_ip
+        #        print("Importing uadc_ip...")
+        #        self.make_rdm1_eigenvectors = uadc_ip.make_rdm1_eigenvectors
+        #    elif self.method_type == "ee":
+        #        from pyscf.adc import uadc_ee
+        #        print("Importing uadc_ee...")
+        #        self.make_rdm1_eigenvectors = uadc_ee.make_rdm1_eigenvectors
+
+        #determine number of unpair electron in ADC
+        #pin = self.mol.spin
+        #f self.method_type in ("ea", "ip") :
+        #   if spin == 0:
+        #       self.spin_adc = spin+1
+        #   else:
+        #       #if unpair electon larger than zeoro, ea will add beta electron?
+        #       self.spin_adc = spin-1
+
+        #lif self.method_type == "ee" :
+        #   self.spin_adc = spin
+
+        #flag
+        #if self.method_type == "ee":
+        #    self.add_ref_ee = True
+        #else:
+        #    self.add_ref_ee = False
+        #self.use_P = True
+        #self.P_thresh =  1e-6
+        #self.deg_atol = 1e-5
+        #self.soc = "bp"
+        #self.save_sf = False
+        #self.analyze_evec_soc = False
+        #self.gtensor = False
+        #self.origin_type = 'charge'
+        #self.target_index = 1
+        #self.ms_ref_select = None
+        #self.ignore_Ms_diag = False
+
+        ## For magnetic susceptibility
+        #self.mag_av = False
+        #self.sus_av = False
+        #self.mag_vec = False
+        #self.sus_tensor = False
+
+        #self.step_h_s = 0.001 
+
+        ####Powder magnetization
+        #Bs_list = []
+        #for i in range(15):
+        #    H = i * 0.5
+        #    Bs_list.append(H)
+
+        #self.Bs_powder_M = Bs_list 
+        #self.T_powder_M = [1.8]
+        ####Powder susceptibility
+        #T_list = []
+        #for i in range(21):
+        #    T = 14.75 * i + 5
+        #    T_list.append(T)
+        #self.T_powder_chi = T_list
+        #self.Bs_powder_chi = [0.1]
+        ####Vector magnetization
+        #self.B_vec_M = [0,0,1]
+        #self.Bs_vec_M = Bs_list 
+        #self.T_vec_M = [1.8]
+        ####Tensor  susceptibility
+        #self.B_vec_chi = [0,0,1]
+        #self.Bs_vec_chi = [0.1]
+        #self.T_vec_chi = [5,100,200,250]
+
+
+        ##Calculating result
+        #self.rdm_aabb = None
+        #self.e_tot = None
+        #self.S_total = None
+        #self.properties = {}  
+
+    def kernel(self):
+        self.compute_soc(self.E_ref, self.rdm_aabb_ref, self.S_ref,  self.ms_ref, self.soc)
+        return
+
+
+
+
+
+
+    def compute_soc(self,E_ref, rdm_aabb_ref, S_ref,  ms_ref, soc):
+        import prism.libsoc.general_somf
+        en_soc, evec_soc = prism.libsoc.general_somf.state_interaction_soc(self, E_ref, rdm_aabb_ref, S_ref,  ms_ref, soc)
+        if self.analyze_evec_soc:
+            population = evec_soc * np.conj(evec_soc)
+            population = np.real(population)
+            I = 0
+            population_state = np.zeros((len(S_ref), len(evec_soc)))
+            for i in range(len(S_ref)):
+                multicity = int(S_ref[i]*2 +1)
+                for j in range(multicity):
+                    J = I + j
+                    population_state[i] += population[J]
+                I += multicity
+            #deg_list = self.degeneracy_list(E_ref)
+
+            #print(population_state)
+            if len(population_state[:,0]) < 5:
+                k = len(population_state[:,0])
+            else:
+                k = 5
+            # Step 1: each column find large row index
+            row_idx = np.argpartition(population_state, -k, axis=0)[-k:, :]
+            # Step 2: value according to row index
+            values = population_state[row_idx, np.arange(population_state.shape[1])]
+            # Step 3: large to small order 
+            order = np.argsort(-values, axis=0)
+            # Step 4: after order row index
+            sorted_row_idx = np.take_along_axis(row_idx, order, axis=0)
+            values_sort = population_state[sorted_row_idx, np.arange(population_state.shape[1])]
+            #print(values_sort)
+            #print(sorted_row_idx)
+            print("\nSOC index = [sf-ADC index]")
+            for i in range(len(sorted_row_idx[0])):
+                index_value = np.zeros((2,len(sorted_row_idx[:,i])))
+                index_value[0] = sorted_row_idx[:,i] + 1
+                index_value[1] = np.round(values_sort[:,i],2)
+                print(i+1, "=", index_value[0], index_value[1])
+        self.print_results_ref(en_soc,soc)
+        self.print_results(en_soc,soc)
+
+
+    def print_results(self,en_soc,soc):
+
+        h2ev = self.hartree_to_ev
+        h2cm = self.hartree_to_inv_cm
+
+
+        print("\nSummary of SOC results for",soc.upper())
+
+
+        print("------------------------------------------------------------------------------------------------------------------")
+        print("  State    Degen.        E(total)            dE(a.u.)        dE(eV)      dE(nm)       dE(cm-1)      Osc Str.  ")
+        print("------------------------------------------------------------------------------------------------------------------")
+
+        e_gs = en_soc[0]
+        e_tot = en_soc
+
+        n_states = len(e_tot)
+
+        for p in range(n_states):
+            deg = 1
+            de = e_tot[p] - e_gs
+            de_ev = de * h2ev
+            de_cm = de * h2cm
+            if p == 0 or abs(de) < 1e-5:
+                print("%5d       %2d      %20.12f %14.8f %12.4f %12s %14.4f   %12s" % ((p+1), deg, e_tot[p], de, de_ev, " ", de_cm, " "))
+            else:
+                de_nm = 10000000 / de_cm
+                print("%5d       %2d      %20.12f %14.8f %12.4f %12.4f %14.4f   %12s" % ((p+1), deg, e_tot[p], de, de_ev, de_nm, de_cm, "  "))
+
+        print("----------------------------------------------------------------------------------------------------------------")
+
+
+    def print_results_ref(self,en_soc,soc):
+
+        h2ev = self.hartree_to_ev
+        h2cm = self.hartree_to_inv_cm
+
+
+        print("\nSummary of SOC results for", soc.upper())
+
+
+        print("------------------------------------------------------------------------------------------------------------------")
+        print("  State    Degen.        E(total)             E(a.u.)         E(eV)         E(nm)       E(cm-1)        Osc Str.  ")
+        print("------------------------------------------------------------------------------------------------------------------")
+
+        e_gs = en_soc[0]
+        e_tot = en_soc
+
+        n_states = len(e_tot)
+
+        for p in range(n_states):
+            deg = 1
+            de = e_tot[p] 
+            de_ev = de * h2ev
+            de_cm = de * h2cm
+            if p == 0 or abs(de) < 1e-5:
+                print("%5d       %2d      %20.12f %14.8f %12.4f %12s %14.4f   %12s" % ((p+1), deg, e_tot[p], de, de_ev, " ", de_cm, " "))
+            else:
+                de_nm = 10000000 / de_cm
+                print("%5d       %2d      %20.12f %14.8f %12.4f %12.4f %14.4f   %12s" % ((p+1), deg, e_tot[p], de, de_ev, de_nm, de_cm, "  "))
+
+        print("----------------------------------------------------------------------------------------------------------------")
 
 
 
