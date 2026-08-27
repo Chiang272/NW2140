@@ -1,0 +1,150 @@
+import numpy as np
+import prism.lib.logger as logger
+import time
+
+
+
+def g_minus(interface, S, Mu):
+    ge = interface.g_free_elec
+    #whether singlet or triplet is ground state
+
+    Mu_eff = Mu[:,0:4,0:4]
+
+    #Force Hermitian
+    #To DO: I don't know why GIAO not Hermitian
+    #Mu_eff[0] = np.triu(Mu_eff[0], k=1)
+    for i in range(3):
+        if np.allclose(Mu_eff[i], np.conj(Mu_eff[i]).T, rtol=0,atol=1e-08):
+            print("Mu_eff["+str(i)+"] is Hermitian")
+        else:
+            print("Mu_eff["+str(i)+"] is not Hermitian")
+
+
+
+    print("Mu_eff=")
+    print(Mu_eff[0])
+    print("####")
+    print(Mu_eff[1])
+    print("####")
+    print(Mu_eff[2])
+    print("###########")
+
+    if S[0] == 1:
+
+        print("Triplet is ground state")
+        Mu_eff_t = Mu_eff[:,0:3,0:3]
+        z_en, z_evec = np.linalg.eigh(Mu_eff_t[2])
+        z_evec_eff = np.zeros((4,4),  dtype='complex') 
+        z_evec_eff[0:3,0:3] = z_evec
+        z_evec_eff[3,3] = 1
+        print("z_evec_eff[3,3]=",z_evec_eff[3,3])
+
+        #Mu_eff_new:(x,y,z) (<0,0|1,-1>,<0,0|1,0>,<0,0|1,1>,<0,0|0,0>)
+        Mu_eff_new = np.einsum('ai,kib,bj->kaj',np.conj(z_evec_eff).T , Mu_eff, z_evec_eff)
+        
+        for i in range(3):
+            if np.allclose(Mu_eff_new[i], np.conj(Mu_eff_new[i]).T, rtol=0,atol=1e-08):
+                print("Mu_eff_new["+str(i)+"] is Hermitian")
+            else:
+                print("Mu_eff_new["+str(i)+"] is not Hermitian")
+
+        print("Mu_eff_new =")
+        print(Mu_eff_new[0])
+        print("####")
+        print(Mu_eff_new[1])
+        print("####")
+        print(Mu_eff_new[2])
+
+        coupling_st = np.zeros((3,4), dtype='complex')
+        for i in range(3):
+            #<0,0|1,1>
+            coupling_st[i,0] = Mu_eff_new[i,2,3]
+            #<0,0|1,0>
+            coupling_st[i,1] = Mu_eff_new[i,1,3]
+            #<0,0|1,-1>
+            coupling_st[i,2] = Mu_eff_new[i,0,3]
+            #<0,0|0,0>
+            coupling_st[i,3] = Mu_eff_new[i,3,3]
+
+            if np.imag(coupling_st[i,1]) > np.real(coupling_st[i,1]):
+                coupling_st[i,1] = coupling_st[i,1] * 1j
+
+    
+    else:
+        print("Singlet is ground state")
+        Mu_eff_t = Mu_eff[:,1:4,1:4]
+        z_en, z_evec = np.linalg.eigh(Mu_eff_t[2])
+        z_evec_eff = np.zeros((4,4), dtype='complex') 
+        z_evec_eff[1:4,1:4] = z_evec
+        z_evec_eff[0,0] = 1
+        print("z_evec_eff[0,0]=",z_evec_eff[0,0])
+
+        #Mu_eff_new:(x,y,z) (<0,0|0,0>,<0,0|1,-1>,<0,0|1,0>,<0,0|1,1>)
+        Mu_eff_new = np.einsum('ai,kib,bj->kaj',np.conj(z_evec_eff).T , Mu_eff, z_evec_eff)
+
+        for i in range(3):
+            if np.allclose(Mu_eff_new[i], np.conj(Mu_eff_new[i]).T, rtol=0,atol=1e-08):
+                print("Mu_eff_new["+str(i)+"] is Hermitian")
+            else:
+                print("Mu_eff_new["+str(i)+"] is not Hermitian")
+
+        print("Mu_eff_new =")
+        print(Mu_eff_new[0])
+        print("####")
+        print(Mu_eff_new[1])
+        print("####")
+        print(Mu_eff_new[2])
+
+        #exit()
+
+        coupling_st = np.zeros((3,4), dtype='complex')
+        
+        for i in range(3):
+
+            #<0,0|1,1>
+            coupling_st[i,0] = Mu_eff_new[i,3,0]
+            #<0,0|1,0>
+            coupling_st[i,1] = Mu_eff_new[i,2,0]
+            #<0,0|1,-1>
+            coupling_st[i,2] = Mu_eff_new[i,1,0]
+            #<0,0|0,0>
+            coupling_st[i,3] = Mu_eff_new[i,0,0]
+
+            if np.imag(coupling_st[i,1]) > np.real(coupling_st[i,1]):
+                coupling_st[i,1] = coupling_st[i,1] * 1j
+
+
+    g_minus = np.zeros((3,3), dtype='complex')
+
+    for i in range(3):
+        g_minus[i,0] = np.real(coupling_st[i,0]) *np.sqrt(2)
+        g_minus[i,1] = np.imag(coupling_st[i,0]) *(-np.sqrt(2))
+        g_minus[i,2] = np.real(coupling_st[i,1])
+
+
+    print("g_minus=")
+    print(g_minus)
+    G_minus = np.einsum('km,lm->kl',g_minus,g_minus)
+    print("G_minus=")
+    print(G_minus)
+    G_en_minus, G_evec_minus = np.linalg.eigh(G_minus)
+    G_sq_en_minus = np.sqrt(G_en_minus)
+
+    print("")
+    print("      <0,0|1,1>      <0,0|1,0>       <0,0|1,-1>")
+    for i in range(3):
+        print("%14.6f, %14.6f, %14.6f (i=%d,coupling)" % (np.abs(coupling_st[i,0]), np.abs(coupling_st[i,1]), np.abs(coupling_st[i,2]), i))
+
+    print("\n\n")
+    print("%14.6f, %14.6f, %14.6f (g_minus)" % (G_sq_en_minus[0], G_sq_en_minus[1], G_sq_en_minus[2]))
+    #print("%14.6f, %14.6f, %14.6f (g_minus-shift)" % (G_sq_en_minus[0] - ge, G_sq_en_minus[1] - ge, G_sq_en_minus[2] - ge))
+    #print("%14.3f, %14.3f, %14.3f (g_minus-shift, ppt)" % (1000 * (G_sq_en_minus[0] - ge), 1000 * (G_sq_en_minus[1] - ge), 1000 * (G_sq_en_minus[2] - ge)))
+
+        
+
+        
+        
+
+
+    
+
