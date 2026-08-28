@@ -4,7 +4,7 @@ import time
 
 
 
-def g_minus(interface, S, Mu):
+def g_minus(interface, S, Mu, en_soc):
     ge = interface.g_free_elec
     #whether singlet or triplet is ground state
 
@@ -32,6 +32,7 @@ def g_minus(interface, S, Mu):
     if S[0] == 1:
 
         print("Triplet is ground state")
+        delta_ST = en_soc[3] - en_soc[4]
         Mu_eff_t = Mu_eff[:,0:3,0:3]
         z_en, z_evec = np.linalg.eigh(Mu_eff_t[2])
         z_evec_eff = np.zeros((4,4),  dtype='complex') 
@@ -41,6 +42,7 @@ def g_minus(interface, S, Mu):
 
         #Mu_eff_new:(x,y,z) (<0,0|1,-1>,<0,0|1,0>,<0,0|1,1>,<0,0|0,0>)
         Mu_eff_new = np.einsum('ai,kib,bj->kaj',np.conj(z_evec_eff).T , Mu_eff, z_evec_eff)
+        Mu_eff_t_new = Mu_eff_new[:,0:3,0:3]
         
         for i in range(3):
             if np.allclose(Mu_eff_new[i], np.conj(Mu_eff_new[i]).T, rtol=0,atol=1e-08):
@@ -69,9 +71,10 @@ def g_minus(interface, S, Mu):
             if np.imag(coupling_st[i,1]) > np.real(coupling_st[i,1]):
                 coupling_st[i,1] = coupling_st[i,1] * 1j
 
-    
+
     else:
         print("Singlet is ground state")
+        delta_ST = en_soc[1] - en_soc[0]
         Mu_eff_t = Mu_eff[:,1:4,1:4]
         z_en, z_evec = np.linalg.eigh(Mu_eff_t[2])
         z_evec_eff = np.zeros((4,4), dtype='complex') 
@@ -81,6 +84,7 @@ def g_minus(interface, S, Mu):
 
         #Mu_eff_new:(x,y,z) (<0,0|0,0>,<0,0|1,-1>,<0,0|1,0>,<0,0|1,1>)
         Mu_eff_new = np.einsum('ai,kib,bj->kaj',np.conj(z_evec_eff).T , Mu_eff, z_evec_eff)
+        Mu_eff_t_new = Mu_eff_new[:,1:4,1:4]
 
         for i in range(3):
             if np.allclose(Mu_eff_new[i], np.conj(Mu_eff_new[i]).T, rtol=0,atol=1e-08):
@@ -113,32 +117,55 @@ def g_minus(interface, S, Mu):
             if np.imag(coupling_st[i,1]) > np.real(coupling_st[i,1]):
                 coupling_st[i,1] = coupling_st[i,1] * 1j
 
+    print("")
+    print("      <0,0|1,1>      <0,0|1,0>       <0,0|1,-1>")
+    for i in range(3):
+        print("%14.6f, %14.6f, %14.6f (i=%d,coupling)" % (np.abs(coupling_st[i,0]), np.abs(coupling_st[i,1]), np.abs(coupling_st[i,2]), i))
+    
+    print("\n\n")
 
-    g_minus = np.zeros((3,3), dtype='complex')
+    #Compute Triplet g_plus tensor
+    g_plus=np.zeros([3,3]) #, dtype='complex'
+    S_target = 1
+    for i in range(3):
+        g_plus[i,0] = np.real(Mu_eff_t_new[i,0,1]) *2/np.sqrt(S_target*2)
+        g_plus[i,1] = np.imag(Mu_eff_t_new[i,0,1]) *(2)/np.sqrt(S_target*2)
+        g_plus[i,2] = -np.real(Mu_eff_t_new[i,0,0])/S_target
+    
+    G_plus = np.einsum('km,lm->kl',g_plus,g_plus)
+    interface.log.info("g_plus=")
+    interface.log.info("%s", np.array2string(g_plus, precision=6, suppress_small=True))
+    interface.log.info("G_plus=")
+    interface.log.info("%s", np.array2string(G_plus, precision=6, suppress_small=True))
+    G_en_plus, G_evec_plus = np.linalg.eigh(G_plus)
+    G_sq_en_plus = np.sqrt(G_en_plus)
 
+    interface.log.info("%14.3f, %14.3f, %14.3f (g_plus, ppt)" % (1000 * (G_sq_en_plus[0] - ge), 1000 * (G_sq_en_plus[1] - ge), 1000 * (G_sq_en_plus[2] - ge)))
+    interface.log.info("%14.6f, %14.6f, %14.6f (g_plus)" % (G_sq_en_plus[0], G_sq_en_plus[1], G_sq_en_plus[2]))
+
+
+    interface.log.info("#########")
+
+    g_minus = np.zeros((3,3)) #, dtype='complex'
     for i in range(3):
         g_minus[i,0] = np.real(coupling_st[i,0]) *np.sqrt(2)
         g_minus[i,1] = np.imag(coupling_st[i,0]) *(-np.sqrt(2))
         g_minus[i,2] = np.real(coupling_st[i,1])
 
 
-    print("g_minus=")
-    print(g_minus)
     G_minus = np.einsum('km,lm->kl',g_minus,g_minus)
-    print("G_minus=")
-    print(G_minus)
+    interface.log.info("g_minus=")
+    interface.log.info("%s", np.array2string(g_minus, precision=6, suppress_small=True))
+    interface.log.info("G_minus=")
+    interface.log.info("%s", np.array2string(G_minus, precision=6, suppress_small=True))
     G_en_minus, G_evec_minus = np.linalg.eigh(G_minus)
     G_sq_en_minus = np.sqrt(G_en_minus)
 
-    print("")
-    print("      <0,0|1,1>      <0,0|1,0>       <0,0|1,-1>")
-    for i in range(3):
-        print("%14.6f, %14.6f, %14.6f (i=%d,coupling)" % (np.abs(coupling_st[i,0]), np.abs(coupling_st[i,1]), np.abs(coupling_st[i,2]), i))
 
-    print("\n\n")
-    print("%14.6f, %14.6f, %14.6f (g_minus)" % (G_sq_en_minus[0], G_sq_en_minus[1], G_sq_en_minus[2]))
-    #print("%14.6f, %14.6f, %14.6f (g_minus-shift)" % (G_sq_en_minus[0] - ge, G_sq_en_minus[1] - ge, G_sq_en_minus[2] - ge))
-    #print("%14.3f, %14.3f, %14.3f (g_minus-shift, ppt)" % (1000 * (G_sq_en_minus[0] - ge), 1000 * (G_sq_en_minus[1] - ge), 1000 * (G_sq_en_minus[2] - ge)))
+
+    #print("\n\n")
+    interface.log.info("%14.6f, %14.6f, %14.6f (g_minus)" % (G_sq_en_minus[0], G_sq_en_minus[1], G_sq_en_minus[2]))
+    print("delta_ST(cm-1)=",delta_ST*interface.hartree_to_inv_cm)
 
         
 
