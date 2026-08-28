@@ -32,7 +32,7 @@ def g_minus(interface, S, Mu, en_soc):
     if S[0] == 1:
 
         print("Triplet is ground state")
-        delta_ST = en_soc[3] - en_soc[4]
+        delta_ST = en_soc[2] - en_soc[3]
         Mu_eff_t = Mu_eff[:,0:3,0:3]
         z_en, z_evec = np.linalg.eigh(Mu_eff_t[2])
         z_evec_eff = np.zeros((4,4),  dtype='complex') 
