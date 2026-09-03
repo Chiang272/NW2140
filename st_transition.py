@@ -3,7 +3,7 @@ import prism.lib.logger as logger
 import time
 
 
-
+#This code activate in prism.libsoc.magnetic.compute_properties
 def g_minus(interface, S, Mu, en_soc):
     ge = interface.g_free_elec
     #whether singlet or triplet is ground state
@@ -18,7 +18,6 @@ def g_minus(interface, S, Mu, en_soc):
             print("Mu_eff["+str(i)+"] is Hermitian")
         else:
             print("Mu_eff["+str(i)+"] is not Hermitian")
-
 
 
     print("Mu_eff=")
@@ -38,13 +37,12 @@ def g_minus(interface, S, Mu, en_soc):
         z_en, z_evec = np.linalg.eigh(Mu_eff_t[2])
         z_en, z_evec = z_en[::-1], z_evec[:, ::-1]
 
-
         z_evec_eff = np.zeros((4,4),  dtype='complex') 
         z_evec_eff[0:3,0:3] = z_evec
         z_evec_eff[3,3] = 1
         print("z_evec_eff[3,3]=",z_evec_eff[3,3])
 
-        #Mu_eff_new:(x,y,z) (<0,0|1,-1>,<0,0|1,0>,<0,0|1,1>,<0,0|0,0>)
+        #Mu_eff_new:(x,y,z) (<0,0|1,1>,<0,0|1,0>,<0,0|1,-1>,<0,0|0,0>)
         Mu_eff_new = np.einsum('ai,kib,bj->kaj',np.conj(z_evec_eff).T , Mu_eff, z_evec_eff)
         Mu_eff_t_new = Mu_eff_new[:,0:3,0:3]
         
@@ -72,8 +70,8 @@ def g_minus(interface, S, Mu, en_soc):
             #<0,0|0,0>
             coupling_st[i,3] = Mu_eff_new[i,3,3]
 
-            if np.imag(coupling_st[i,1]) > np.real(coupling_st[i,1]):
-                coupling_st[i,1] = coupling_st[i,1] * 1j
+            #if np.imag(coupling_st[i,1]) > np.real(coupling_st[i,1]):
+            #    coupling_st[i,1] = coupling_st[i,1] * 1j
 
 
     else:
@@ -89,7 +87,7 @@ def g_minus(interface, S, Mu, en_soc):
         z_evec_eff[0,0] = 1
         print("z_evec_eff[0,0]=",z_evec_eff[0,0])
 
-        #Mu_eff_new:(x,y,z) (<0,0|0,0>,<0,0|1,-1>,<0,0|1,0>,<0,0|1,1>)
+        #Mu_eff_new:(x,y,z) (<0,0|0,0>,<0,0|1,1>,<0,0|1,0>,<0,0|1,-1>)
         Mu_eff_new = np.einsum('ai,kib,bj->kaj',np.conj(z_evec_eff).T , Mu_eff, z_evec_eff)
         Mu_eff_t_new = Mu_eff_new[:,1:4,1:4]
 
@@ -106,10 +104,8 @@ def g_minus(interface, S, Mu, en_soc):
         print("####")
         print(Mu_eff_new[2])
 
-        #exit()
 
-        coupling_st = np.zeros((3,4), dtype='complex')
-        
+        coupling_st = np.zeros((3,4), dtype='complex')        
         for i in range(3):
 
             #<0,0|1,1>
@@ -121,8 +117,27 @@ def g_minus(interface, S, Mu, en_soc):
             #<0,0|0,0>
             coupling_st[i,3] = Mu_eff_new[i,0,0]
 
-            if np.imag(coupling_st[i,1]) > np.real(coupling_st[i,1]):
-                coupling_st[i,1] = coupling_st[i,1] * 1j
+            #if np.imag(coupling_st[i,1]) > np.real(coupling_st[i,1]):
+            #    coupling_st[i,1] = coupling_st[i,1] * 1j
+
+    #Assume only |0,0> has the phase issue
+    print("fix |0,0> phase...")
+    for i in range(3):
+        phase = np.conj(coupling_st[i,1]) / np.abs(coupling_st[i,1]) 
+        coupling_st[i] = coupling_st[i] * phase
+
+    print("Make sure new matrix element:")
+    print(f"{'<0,0|1,1>':^32}, {'<0,0|1,0>':^32}, {'<0,0|1,-1>':^32}")
+    for i in range(3):
+        #print("%14.6f, %14.6f, %14.6f (i=%d,coupling)" % (coupling_st[i,0], coupling_st[i,1], coupling_st[i,2], i))
+        #print((coupling_st[i,0], coupling_st[i,1], coupling_st[i,2]))
+        z0, z1, z2 = coupling_st[i, 0], coupling_st[i, 1], coupling_st[i, 2]
+
+        print(f"({z0.real:14.6f} {z0.imag:+14.6f}j), "
+        f"({z1.real:14.6f} {z1.imag:+14.6f}j), "
+        f"({z2.real:14.6f} {z2.imag:+14.6f}j) (i={i},coupling)")
+    
+    print("\n\n")
 
     print("")
     print("      <0,0|1,1>      <0,0|1,0>       <0,0|1,-1>")
@@ -181,22 +196,7 @@ def g_minus(interface, S, Mu, en_soc):
         print("%14.6f, %14.6f, %14.6f (i=%d,coupling_plus)" % (np.abs(coupling_st_plusbasis[i,0]), np.abs(coupling_st_plusbasis[i,1]), np.abs(coupling_st_plusbasis[i,2]), i))
 
     
-    g_minus_p = np.zeros((3,3)) #, dtype='complex'
-    for i in range(3):
-        g_minus_p[i,0] = np.real(coupling_st_plusbasis[i,0]) *np.sqrt(2)
-        g_minus_p[i,1] = np.imag(coupling_st_plusbasis[i,0]) *(-np.sqrt(2))
-        g_minus_p[i,2] = np.real(coupling_st_plusbasis[i,1])
 
-
-    G_minus = np.einsum('km,lm->kl',g_minus_p,g_minus_p)
-    interface.log.info("g_minus_p=")
-    interface.log.info("%s", np.array2string(g_minus_p, precision=6, suppress_small=True))
-    interface.log.info("G_minus_P=")
-    interface.log.info("%s", np.array2string(G_minus, precision=6, suppress_small=True))
-    G_en_minus, G_evec_minus = np.linalg.eigh(G_minus)
-    G_sq_en_minus = np.sqrt(G_en_minus)
-    interface.log.info("%14.6f, %14.6f, %14.6f (g_minus_p)" % (G_sq_en_minus[0], G_sq_en_minus[1], G_sq_en_minus[2]))
-    print("delta_ST(cm-1)=",delta_ST*interface.hartree_to_inv_cm)
 
         
 
