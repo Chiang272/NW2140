@@ -213,6 +213,7 @@ def dAB(interface, S, HSOC, en_sf):
     #Mu_eff = Mu[:, Mu_eff_index, :][:, :, Mu_eff_index]
     #Make sure triplet first and singlet latter
     if S_new[0] == 0:
+        print("Singlet is ground state, reorder triplet in first place...")
         S_new[0], S_new[1] = S_new[1], S_new[0]
         en_sf_new[0], en_sf_new[1] = en_sf_new[1], en_sf_new[0]
         new_order = [1, 2, 3, 0] + list(range(4, len(HSOC_new)))
