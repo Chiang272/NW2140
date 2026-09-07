@@ -200,7 +200,7 @@ def g_minus_general(interface, S, Mu, en_soc, evec_soc):
         print("%14.6f, %14.6f, %14.6f (i=%d,coupling_plus)" % (np.abs(coupling_st_plusbasis[i,0]), np.abs(coupling_st_plusbasis[i,1]), np.abs(coupling_st_plusbasis[i,2]), i))
 
 
-
+#This code activate in prism.libsoc.casscf_compute.compute_somf_soc
 def dAB(interface, S, HSOC, en_sf):
     h2cm = interface.hartree_to_inv_cm 
     S_new = S.copy()
