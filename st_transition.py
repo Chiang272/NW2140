@@ -304,7 +304,7 @@ def dAB(interface, S, HSOC, en_sf):
     Total = coupling_st_d[0] + coupling_st_d[1]/2 + coupling_st_d[2]/2
     print("\nTotal=")
     print("   <0,0|Hsoc|1,1>  <0,0|Hsoc|1,0>  <0,0|Hsoc|1,-1>")
-    print("%14.6f, %14.6f, %14.6f (soc_coupling_total(cm-1))" % (np.abs(Total[0]), np.abs(Total[1]), np.abs(Total[2]), i))
+    print("%14.6f, %14.6f, %14.6f (soc_coupling_total(cm-1))" % (np.abs(Total[0]), np.abs(Total[1]), np.abs(Total[2])))
     #print("%14.6f, %14.6f, %14.6f (i=%d,soc_coupling_total(cm-1))" % (np.abs(Total[0])*h2cm, np.abs(Total[1])*h2cm, np.abs(Total[2])*h2cm, i))
 
 
