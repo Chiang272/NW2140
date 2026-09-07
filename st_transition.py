@@ -200,6 +200,114 @@ def g_minus_general(interface, S, Mu, en_soc, evec_soc):
         print("%14.6f, %14.6f, %14.6f (i=%d,coupling_plus)" % (np.abs(coupling_st_plusbasis[i,0]), np.abs(coupling_st_plusbasis[i,1]), np.abs(coupling_st_plusbasis[i,2]), i))
 
 
+
+def dAB(interface, S, HSOC, en_sf):
+    h2cm = interface.hartree_to_inv_cm 
+    S_new = S.copy()
+    en_sf_new = en_sf.copy()
+    HSOC_new = HSOC.copy()
+    
+    nstate_sf = len(S_new)
+    nstate_soc = len(HSOC_new)
+
+    #Mu_eff = Mu[:, Mu_eff_index, :][:, :, Mu_eff_index]
+    #Make sure triplet first and singlet latter
+    if S_new[0] == 0:
+        S_new[0], S_new[1] = S_new[1], S_new[0]
+        en_sf_new[0], en_sf_new[1] = en_sf_new[1], en_sf_new[0]
+        new_order = [1, 2, 3, 0] + list(range(4, len(HSOC_new)))
+        HSOC_new = HSOC_new[new_order][:, new_order]
+    print("S=",S_new)
+
+
+    # Calculate quantum number 
+    S_total = []
+    ms_total = []
+    multiplicity = []
+    I_total = []
+    E_spinstate = []
+    for i in range(nstate_sf):
+        n = int(S_new[i]*2 + 1)
+        multiplicity.append(n)
+        for j in range(n):
+            S_total.append(S_new[i])
+            m = S[i]-j
+            ms_total.append(m)
+            I_total.append(i)
+            E_spinstate.append(en_sf_new[i])
+
+    coupling_st_d = np.zeros((3,4), dtype='complex')
+
+    #First order 
+    print("HSOC[0:4,0:4]=")
+    print(HSOC_new[0:4,0:4])
+
+
+    #<0,0|1,1>
+    coupling_st_d[0,0] = HSOC_new[0,3]
+    #<0,0|1,0>
+    coupling_st_d[0,1] = HSOC_new[1,3]
+    #<0,0|1,-1>
+    coupling_st_d[0,2] = HSOC_new[2,3]
+    #<0,0|0,0>
+    coupling_st_d[0,3] = HSOC_new[3,3]
+
+    #Second order
+    #<S|T>
+    for i in range(nstate_soc-4):
+        #<0,0|H|i><i|H|1,1>/(E1-Ei)
+        coupling_st_d[1,0] += HSOC_new[4+i,3] * HSOC_new[0,4+i] / (E_spinstate[0]-E_spinstate[i+4])
+        #<0,0|H|i><i|H|1,0>/(E1-Ei)
+        coupling_st_d[1,1] += HSOC_new[4+i,3] * HSOC_new[1,4+i] / (E_spinstate[1]-E_spinstate[i+4])
+        #<0,0|H|i><i|H|1,-1>/(E1-Ei)
+        coupling_st_d[1,2] += HSOC_new[4+i,3] * HSOC_new[2,4+i] / (E_spinstate[2]-E_spinstate[i+4])
+        #<0,0|H|i><i|H|0,0>/(E0-Ei)
+        coupling_st_d[1,3] += HSOC_new[4+i,3] * HSOC_new[3,4+i] / (E_spinstate[3]-E_spinstate[i+4])
+    
+    #<T|S>
+    for i in range(nstate_soc-4):
+        #<1,1|H|i><i|H|0,0>/(E0-Ei)
+        coupling_st_d[2,0] += HSOC_new[4+i,0] * HSOC_new[3,4+i] / (E_spinstate[3]-E_spinstate[i+4])
+        #<1,0|H|i><i|H|0,0>/(E0-Ei)
+        coupling_st_d[2,1] += HSOC_new[4+i,1] * HSOC_new[3,4+i] / (E_spinstate[3]-E_spinstate[i+4])
+        #<1,-1|H|i><i|H|0,0>/(E0-Ei)
+        coupling_st_d[2,2] += HSOC_new[4+i,2] * HSOC_new[3,4+i] / (E_spinstate[3]-E_spinstate[i+4])
+        #<0,0|H|i><i|H|0,0>/(E0-Ei)
+        coupling_st_d[2,3] += HSOC_new[4+i,3] * HSOC_new[3,4+i] / (E_spinstate[3]-E_spinstate[i+4])
+    
+    #In cm-1 unit:
+    print("\n\nBelow is in cm-1 unit")
+    print("###############################")
+    coupling_st_d = coupling_st_d * h2cm
+    print("\ncoupling_st_d=")
+    print(coupling_st_d)
+
+    print("\n\n\n")
+    print("\ncoupling=")
+    print(f"{'<0,0|Hsoc|1,1>':^32}, {'<0,0|Hsoc|1,0>':^32}, {'<0,0|Hsoc|1,-1>':^32},, {'<0,0|Hsoc|0,0>':^32}")
+    for i in range(3):
+        #print("%14.6f, %14.6f, %14.6f (i=%d,coupling)" % (coupling_st[i,0], coupling_st[i,1], coupling_st[i,2], i))
+        #print((coupling_st[i,0], coupling_st[i,1], coupling_st[i,2]))
+        z0, z1, z2, z3 = coupling_st_d[i, 0], coupling_st_d[i, 1], coupling_st_d[i, 2], coupling_st_d[i, 3]
+
+        print(
+        f"({z0.real:14.6f} {z0.imag:+14.6f}j), "
+        f"({z1.real:14.6f} {z1.imag:+14.6f}j), "
+        f"({z2.real:14.6f} {z2.imag:+14.6f}j), "
+        f"({z3.real:14.6f} {z3.imag:+14.6f}j) (i={i},soc_coupling)")
+
+    print("\nabs(coupling)=")
+    print("   <0,0|Hsoc|1,1>  <0,0|Hsoc|1,0>  <0,0|Hsoc|1,-1>")
+    for i in range(3):
+        print("%14.6f, %14.6f, %14.6f (i=%d,soc_coupling_abs)" % (np.abs(coupling_st_d[i,0]), np.abs(coupling_st_d[i,1]), np.abs(coupling_st_d[i,2]), i))
+
+    Total = coupling_st_d[0] + coupling_st_d[1]/2 + coupling_st_d[2]/2
+    print("\nTotal=")
+    print("   <0,0|Hsoc|1,1>  <0,0|Hsoc|1,0>  <0,0|Hsoc|1,-1>")
+    print("%14.6f, %14.6f, %14.6f (soc_coupling_total(cm-1))" % (np.abs(Total[0]), np.abs(Total[1]), np.abs(Total[2]), i))
+    #print("%14.6f, %14.6f, %14.6f (i=%d,soc_coupling_total(cm-1))" % (np.abs(Total[0])*h2cm, np.abs(Total[1])*h2cm, np.abs(Total[2])*h2cm, i))
+
+
 #This code activate in prism.libsoc.magnetic.compute_properties
 def g_minus(interface, S, Mu, en_soc):
     ge = interface.g_free_elec
