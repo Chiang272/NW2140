@@ -165,15 +165,15 @@ def g_minus_general(interface, S, Mu, en_soc, evec_soc):
     interface.log.info("%s", np.array2string(G_plus, precision=6, suppress_small=True))
     G_en_plus, G_evec_plus = np.linalg.eigh(G_plus)
     G_sq_en_plus = np.sqrt(G_en_plus)
-
-    interface.log.info("\ng_plus-tensor principal axes:")
+    interface.log.info("g_plus-tensor principal axes:")
     interface.log.info("%s", np.array2string(G_evec_plus, precision=6, suppress_small=True))
     interface.log.info("%14.3f, %14.3f, %14.3f (g_plus, ppt)" % (1000 * (G_sq_en_plus[0] - ge), 1000 * (G_sq_en_plus[1] - ge), 1000 * (G_sq_en_plus[2] - ge)))
     interface.log.info("%14.6f, %14.6f, %14.6f (g_plus)" % (G_sq_en_plus[0], G_sq_en_plus[1], G_sq_en_plus[2]))
 
 
-    interface.log.info("#########")
 
+    #Compute Triplet g_minus tensor
+    interface.log.info("#########")
     g_minus = np.zeros((3,3)) #, dtype='complex'
     for i in range(3):
         g_minus[i,0] = np.real(coupling_st[i,0]) *np.sqrt(2)
@@ -188,8 +188,44 @@ def g_minus_general(interface, S, Mu, en_soc, evec_soc):
     interface.log.info("%s", np.array2string(G_minus, precision=6, suppress_small=True))
     G_en_minus, G_evec_minus = np.linalg.eigh(G_minus)
     G_sq_en_minus = np.sqrt(G_en_minus)
+    interface.log.info("g_minus-tensor principal axes:")
+    interface.log.info("%s", np.array2string(G_evec_minus, precision=6, suppress_small=True))
+    interface.log.info("%14.3f, %14.3f, %14.3f (g_minus, ppt)" % (1000 * (G_sq_en_minus[0] - ge), 1000 * (G_sq_en_minus[1] - ge), 1000 * (G_sq_en_minus[2] - ge)))
     interface.log.info("%14.6f, %14.6f, %14.6f (g_minus)" % (G_sq_en_minus[0], G_sq_en_minus[1], G_sq_en_minus[2]))
-    print("delta_ST(cm-1)=",delta_ST*interface.hartree_to_inv_cm)
+
+
+    #Compute Triplet g_A tensor
+    interface.log.info("#########")
+    g_A = g_plus + g_minus
+    G_A = np.einsum('km,lm->kl',g_A,g_A)
+    interface.log.info("g_A=")
+    interface.log.info("%s", np.array2string(g_A, precision=6, suppress_small=True))
+    interface.log.info("G_A=")
+    interface.log.info("%s", np.array2string(G_A, precision=6, suppress_small=True))
+    G_en_A, G_evec_A = np.linalg.eigh(G_A)
+    G_sq_en_A = np.sqrt(G_en_A)
+    interface.log.info("g_A-tensor principal axes:")
+    interface.log.info("%s", np.array2string(G_evec_A, precision=6, suppress_small=True))
+    interface.log.info("%14.3f, %14.3f, %14.3f (g_A, ppt)" % (1000 * (G_sq_en_A[0] - ge), 1000 * (G_sq_en_A[1] - ge), 1000 * (G_sq_en_A[2] - ge)))
+    interface.log.info("%14.6f, %14.6f, %14.6f (g_A)" % (G_sq_en_A[0], G_sq_en_A[1], G_sq_en_A[2]))
+
+    #Compute Triplet g_B tensor
+    interface.log.info("#########")
+    g_B = g_plus - g_minus
+    G_B = np.einsum('km,lm->kl',g_B,g_B)
+    interface.log.info("g_B=")
+    interface.log.info("%s", np.array2string(g_B, precision=6, suppress_small=True))
+    interface.log.info("G_B=")
+    interface.log.info("%s", np.array2string(G_B, precision=6, suppress_small=True))
+    G_en_B, G_evec_B = np.linalg.eigh(G_B)
+    G_sq_en_B = np.sqrt(G_en_B)
+    interface.log.info("g_B-tensor principal axes:")
+    interface.log.info("%s", np.array2string(G_evec_B, precision=6, suppress_small=True))
+    interface.log.info("%14.3f, %14.3f, %14.3f (g_B, ppt)" % (1000 * (G_sq_en_B[0] - ge), 1000 * (G_sq_en_B[1] - ge), 1000 * (G_sq_en_B[2] - ge)))
+    interface.log.info("%14.6f, %14.6f, %14.6f (g_B)" % (G_sq_en_B[0], G_sq_en_B[1], G_sq_en_B[2]))
+
+
+    print("\n\ndelta_ST(cm-1)=",delta_ST*interface.hartree_to_inv_cm)
 
 
     #Make coupling_st[i,0] in g_plus coordinate
