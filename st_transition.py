@@ -273,6 +273,8 @@ def dAB(interface, S, HSOC, en_sf):
             I_total.append(i)
             E_spinstate.append(en_sf_new[i])
 
+    #Heff_test, H_1, H_2 =  h_qd_2nd(HSOC_new, E_spinstate, [0,1,2,3])
+
     coupling_st_d = np.zeros((3,4), dtype='complex')
 
     #First order 
@@ -315,6 +317,10 @@ def dAB(interface, S, HSOC, en_sf):
     #In cm-1 unit:
     print("\n\nBelow is in cm-1 unit")
     print("###############################")
+    #print("(H1):")
+    #print( H_1* h2cm)
+    #print("(H2):")
+    #print( H_2* h2cm)
     coupling_st_d = coupling_st_d * h2cm
     print("\ncoupling_st_d=")
     print(coupling_st_d)
@@ -539,8 +545,30 @@ def g_minus(interface, S, Mu, en_soc):
 
     
 
+def h_qd_2nd(Hall, en_rf, I_eff):
 
-        
+    nstate_eff = len(I_eff)
+    Heff = np.zeros((nstate_eff,nstate_eff), dtype='complex')
+
+    #First-order
+    H_1 = Hall[ I_eff, :][ :, I_eff]
+
+    #Second-order
+    H_2 = np.zeros((nstate_eff,nstate_eff), dtype='complex')
+    Index_Q = np.arange(len(Hall))
+    Index_Q  = Index_Q[~np.isin(Index_Q , I_eff)]
+    for i in range(nstate_eff):
+        for j in range(nstate_eff):
+            I = I_eff[i]
+            J = I_eff[j]
+            for K in Index_Q:
+                H_2[i,j] +=  Hall[K,I] * Hall[J,K] / (en_rf[J] - en_rf[K])
+
+    Heff = H_1 + H_2
+
+    #Heff_sym = H_1 + H_2 + H_2.T
+
+    return Heff, H_1, H_2
 
         
         
