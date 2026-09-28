@@ -6,17 +6,61 @@ import prism.libsoc.magnetic
 import csv
 import pickle
 import h5py
+import time
+
+def read_l1_ao(name):
+    print("\nLoad l1_ao...")
+    print("file name:" +name+ "\n")
+    with h5py.File(name, "r") as f:
+        l1_ao      = f["l1_ao"][:]
 
 
-def collect_mu(interface, Mu, rdm_sf, en_soc, h_evec_soc, S):
+    return l1_ao
+
+
+
+def collect_after_soc(interface, rdm_sf, en_soc, h_evec_soc, S):
+
+    print("\nSave after SOC... as h5 file...")
+    input_file = os.path.splitext(os.path.basename(sys.argv[0]))[0]
+    print("file name:"+input_file+ "_soc.h5\n")
+
+
+    with h5py.File(input_file + "_soc.h5", "w") as f:
+        f.create_dataset("rdm_sf", data=rdm_sf)
+        f.create_dataset("en_soc", data=en_soc)
+        f.create_dataset("h_evec_soc", data=h_evec_soc)
+        f.create_dataset("S", data=S)
+        f.create_dataset("mo", data=interface.mo)
+        f.create_dataset("HSOC", data=interface.HSOC)
+        f.create_dataset("en_sf", data=interface.en_sf)
+
+
+def read_after_soc(sf_name):
+    print("\nLoad after_soc...")
+    print("file name:" +sf_name+ "\n")
+    with h5py.File(sf_name, "r") as f:
+        rdm_sf      = f["rdm_sf"][:]
+        en_soc      = f["en_soc"][:]
+        h_evec_soc  = f["h_evec_soc"][:]
+        S           = f["S"][:]
+        mo          = f["mo"][:]
+        HSOC          = f["HSOC"][:]
+        en_sf          = f["en_sf"][:]
+
+    return rdm_sf, en_soc, h_evec_soc, S, mo,  HSOC, en_sf
+
+
+
+def collect_mu(interface, Mu_sf, rdm_sf, en_soc, h_evec_soc, S):
 
     print("\nSave Mu... as h5 file...")
     input_file = os.path.splitext(os.path.basename(sys.argv[0]))[0]
     print("file name:"+input_file+ "_Mu.h5\n")
 
 
-    with h5py.File(input_file + ".h5", "w") as f:
-        f.create_dataset("Mu", data=Mu)
+    with h5py.File(input_file + "_Mu.h5", "w") as f:
+        f.create_dataset("Mu_sf", data=Mu_sf)
         f.create_dataset("rdm_sf", data=rdm_sf)
         f.create_dataset("en_soc", data=en_soc)
         f.create_dataset("h_evec_soc", data=h_evec_soc)
@@ -29,7 +73,7 @@ def read_mu(sf_name):
     print("\nLoad Mu...")
     print("file name:" +sf_name+ ".h5\n")
     with h5py.File(sf_name + ".h5", "r") as f:
-        Mu          = f["Mu"][:]
+        Mu_sf          = f["Mu_sf"][:]
         rdm_sf      = f["rdm_sf"][:]
         en_soc      = f["en_soc"][:]
         h_evec_soc  = f["h_evec_soc"][:]
@@ -38,10 +82,120 @@ def read_mu(sf_name):
         HSOC          = f["HSOC"][:]
         en_sf          = f["en_sf"][:]
 
-    return Mu, rdm_sf, en_soc, h_evec_soc, S, mo,  HSOC, en_sf
+    return Mu_sf, rdm_sf, en_soc, h_evec_soc, S, mo,  HSOC, en_sf
+
+# magnetic dipole moment in microstates basis without spin-orbit coupling
+def mag_dip_from_l1_ao(l1_ao, mo, rdm_sf, S):
+    '''
+    Calculate magnetic dipole moment matrix(L+geS) in microstates basis without spin-orbit coupling 
+    ********
+    INPUT:
+    rdm_sf (np.array, nstate*nstate*nmo*nmo): spin free 1st rdm (without spin-orbit coupling)
+    S (list): spin quantum number of each state without spin-orbit coupling
+    origin_type (str or list, 3): origin_type for computing angular momentum. 
+
+    OUTPUT:
+    Mu_sf (np.array, n_micro_states*n_micro_states): magnetic dipole moment matrix
+    '''
+
+    g_free_elec = 2.002319
+
+    #cput0 = (logger.process_clock(), logger.perf_counter())
+    time_0 = time.time()
+
+    print("Calculating magnetic dipole moment...")
+    #mf = interface.mf
+    #mo = interface.mo
+
+    n_states = len(rdm_sf[0])
+    
+    # Calculate spin-free multiplicity
+    multiplicity=[]
+    for I in range(n_states):
+        multiplicity.append(int(S[I]*2 + 1))
+    
+    # Calculate n_micro_states
+    n_micro_states = sum(multiplicity)
+
+    # Calculate quantum number of spin-orbit state
+    ms_total = []
+    S_total = []
+    I_total = []
+    for I in range(n_states):
+        for i in range(multiplicity[I]):
+            ms_total.append(S[I]-i)
+            S_total.append(S[I])
+            I_total.append(I)
+
+    #contruct S matrix
+    s_mat = np.zeros((3,n_micro_states,n_micro_states),dtype='complex')
+
+    #Sz
+    s_mat[2] = np.diag(ms_total)
+
+    A = 0
+    for I in range(n_states):
+        Sz=np.arange(S[I],-S[I]-1,-1)
+        C = []
+        for J in range(len(Sz)-1):
+            J += 1
+            C.append(np.sqrt( (S[I]-Sz[J]) * (S[I]+Sz[J]+1)))
+        C =np.array(C)
+
+        #Sx
+        Sx = C/2
+        Sx = np.diag(Sx,1)
+        Sx = Sx + Sx.T
+        s_mat[0,A:A+multiplicity[I],A:A+multiplicity[I]]=Sx
+        
+        #Sy
+        Sy = -C/2 * 1j
+        Sy = np.diag(Sy,1)
+        Sy = Sy - Sy.T
+        s_mat[1,A:A+multiplicity[I],A:A+multiplicity[I]]=Sy
+
+        A += multiplicity[I]
+
+    time_1 = time.time()
+
+    ###L part########
+
+    # AO -> MO basis:
+    l1_mo = np.einsum('xpq,pi,qj->xij',l1_ao,mo,mo) 
+    l_mat = np.zeros((3, n_micro_states, n_micro_states), dtype='complex')
+
+    time_2 = time.time()
+    
+
+    I_tri, J_tri = np.triu_indices(n_micro_states)
+    for I, J in zip(I_tri, J_tri):
+        if  (np.abs(S_total[I]-S_total[J])<1e-8) and (np.abs(ms_total[I]-ms_total[J])<1e-8):
+            i = I_total[I]
+            j = I_total[J]
+            rdm_mo = rdm_sf[i,j]
+            l_mat[0,I,J] = np.einsum('ij,ij',rdm_mo,l1_mo[0])
+            l_mat[1,I,J] = np.einsum('ij,ij',rdm_mo,l1_mo[1])
+            l_mat[2,I,J] = np.einsum('ij,ij',rdm_mo,l1_mo[2])
+
+            l_mat[0,J,I] = np.conj(l_mat[0,I,J]).T
+            l_mat[1,J,I] = np.conj(l_mat[1,I,J]).T
+            l_mat[2,J,I] = np.conj(l_mat[2,I,J]).T
+
+    time_3 = time.time()
+
+    #calculate magnetic dipole moment (without spin-orbit coupling)
+    Mu_sf = l_mat + s_mat * g_free_elec 
+    #interface.log.timer0("total magnetic dipole calculation", *cput0)
+
+    print ("   Total magnetic dipole calculation:   %f sec" % (time.time() - time_0))
+    print ("   S part:   %f sec" % (time_1 - time_0))
+    print ("   l_mo part:   %f sec" % (time_2 - time_1))
+    print ("   L_mo part:   %f sec" % (time_3 - time_2))
+
+    return Mu_sf
 
 class MU_OBJECT:
-    def __init__(self,Mu, rdm_sf, en_soc, h_evec_soc, S, mo,  HSOC, en_sf):
+    def __init__(self, Mu_sf, rdm_sf, en_soc, h_evec_soc, S, mo,  HSOC, en_sf):
         print("\nImport soc and mu object...")
 
 
@@ -71,7 +225,8 @@ class MU_OBJECT:
         self.print_results(en_soc)
 
         #Mu:
-        self.Mu = Mu
+        self.Mu_sf = Mu_sf
+        self.Mu = np.einsum('ai,kib,bj->kaj',np.conj(h_evec_soc).T, Mu_sf, h_evec_soc)
         self.mo = mo
         self.rdm_sf = rdm_sf
         self.en_soc = en_soc
