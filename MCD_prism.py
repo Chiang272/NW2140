@@ -1,3 +1,6 @@
+import numpy as np
+from prism.libsoc import magnetic
+
 def mcd_vector_xyz(interface, B_s,T,en_soc,evec_soc, Mu, rdm_sf, S):
 
     #Constant
@@ -54,9 +57,9 @@ def mcd_vector_xyz(interface, B_s,T,en_soc,evec_soc, Mu, rdm_sf, S):
 
     #B_svec = B_s * B_vec
     #B_svec = [0.3]
-    en_ze_x, evec_ze_x = E_ze(B_s * np.array([1,0,0]),en_soc,Mu,mu_B )
-    en_ze_y, evec_ze_y = E_ze(B_s * np.array([0,1,0]),en_soc,Mu,mu_B )
-    en_ze_z, evec_ze_z = E_ze(B_s * np.array([0,0,1]),en_soc,Mu,mu_B )
+    en_ze_x, evec_ze_x = magnetic.E_ze (B_s * np.array([1,0,0]),en_soc,Mu,mu_B )
+    en_ze_y, evec_ze_y = magnetic.E_ze (B_s * np.array([0,1,0]),en_soc,Mu,mu_B )
+    en_ze_z, evec_ze_z = magnetic.E_ze (B_s * np.array([0,0,1]),en_soc,Mu,mu_B )
 
     en_ze_total = np.zeros((3,len(en_soc)))
     en_ze_total[0] = en_ze_x
@@ -86,7 +89,7 @@ def mcd_vector_xyz(interface, B_s,T,en_soc,evec_soc, Mu, rdm_sf, S):
     en_soc = en_soc - en_soc[0]*np.ones(len(en_soc))
     #Build N
     N = np.zeros(n_micro_states)
-    Z = partition_function(en_soc,T, kb)
+    Z = magnetic.partition_function(en_soc,T, kb)
     for i in range(n_micro_states):
         N[i] = np.exp(-en_soc[i]/kb/T) / Z
     print("Boltzmann:")
