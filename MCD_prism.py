@@ -145,5 +145,12 @@ def mcd_vector_xyz(interface, B_s,T,en_soc,evec_soc, Mu, rdm_sf, S):
         print("C_"+str(i)+"=",C_xyz[i])
         print("\n")
 
+    print("-----------------")
+    print("  State    MCD    ")
+    print("-----------------")
+
+    for p in range(len(C)):
+        print("%5d  %6.8f  " % ((p+2), np.real(C[p])))
+
 
     return C, D, C_xyz, D_xyz, en_ze_total 
