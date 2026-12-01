@@ -376,7 +376,7 @@ class PYSCF_ADC:
         self.origin_type = 'charge'
         self.target_index = 1
         self.ms_ref_select = None
-        self.ignore_Ms_diag = False
+        self.ignore_Ms_diag = True #False
 
         # For magnetic susceptibility
         self.mag_av = False
@@ -846,7 +846,7 @@ class PYSCF_ADC:
         print("Make sure E:")
         print(E_new)
         E_new = np.diagonal(E_new)
-        if np.allclose(E_old_total, E_new, atol=1e-7, rtol=0):
+        if np.allclose(E_old_total, E_new, atol= self.deg_atol, rtol=0):
             print("Energy is same after rotation")
             self.E = E_new
         else:
