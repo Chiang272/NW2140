@@ -24,42 +24,62 @@ def g_minus_general(interface, S, Mu, en_soc, evec_soc):
             m = s-j
             ms_total.append(m)
     
-    weight_soc = evec_soc.T * np.conj(evec_soc).T 
-    weight_soc = np.real(weight_soc)
-    weight_soc_max = np.max(weight_soc, axis=1)
-    weight_soc_max_index = np.argmax(weight_soc, axis=1)
+    population = evec_soc * np.conj(evec_soc)
+    population = np.real(population)
+    I = 0
+    population_state = np.zeros((len(S), len(evec_soc)))
+    for i in range(len(S)):
+        multicity = int(S[i]*2 +1)
+        for j in range(multicity):
+            J = I + j
+            population_state[i] += population[J]
+        I += multicity
 
-    ms_soc_max = []
-    S_soc_max = []
-    for i in range(len(weight_soc_max_index)):
-        ms_soc_max.append(ms_total[weight_soc_max_index[i]])
-        S_soc_max.append(S_total[weight_soc_max_index[i]])
-    ms_soc_max = np.array(ms_soc_max)
-    S_soc_max  = np.array(S_soc_max)
+    if len(population_state[:,0]) < 5:
+        k = len(population_state[:,0])
+    else:
+        k = 5
 
-    #compute S expect value
-    S_soc   = np.einsum('ai,ib,bj->aj',np.conj(evec_soc).T , np.diag(S_total) , evec_soc)
-    S_soc   = np.diag(np.real(S_soc))
+    # Step 1: each column find large row index
+    row_idx = np.argpartition(population_state, -k, axis=0)[-k:, :]
+    # Step 2: value according to row index
+    values = population_state[row_idx, np.arange(population_state.shape[1])]
+    # Step 3: large to small order 
+    order = np.argsort(-values, axis=0)
+    # Step 4: after order row index
+    sorted_row_idx = np.take_along_axis(row_idx, order, axis=0)
+    values_sort = population_state[sorted_row_idx, np.arange(population_state.shape[1])]
+    #print(values_sort
+    #print(sorted_row_idx)
+    print("\nSOC index = [sf index]")
+    print("Start from 0")
+    for i in range(4):
+        index_value = np.zeros((2,len(sorted_row_idx[:,i])))
+        index_value[0] = sorted_row_idx[:,i] 
+        index_value[1] = np.round(values_sort[:,i],2)
+        print(i, "=", index_value[0], index_value[1])
 
+  
     index_t = []
     index_s = []
     for i in range(4):
-        if S_soc_max[i] == 1:
+        if S[sorted_row_idx[0,i]] == 1:
             index_t.append(i)
-        elif S_soc_max[i] == 0:
+        elif S[sorted_row_idx[0,i]] == 0:
             index_s.append(i)
         else:
             raise Exception("Only works for singlet triplet state")
 
+    S_np = np.asarray(S)
     print("index_t=",index_t)
-    print("weight_t=",weight_soc_max[index_t])
-    print("S_t=",S_soc[index_t])
+    print("weight_t=", np.round(values_sort[0,index_t],2))
+    print("S_t=", S_np[sorted_row_idx[0, index_t]])
     print("index_s=",index_s)
-    print("weight_s=",weight_soc_max[index_s])
-    print("S_s=",S_soc[index_s])
+    print("weight_s=", np.round(values_sort[0,index_s],2))
+    print("S_s=", S_np[sorted_row_idx[0, index_s]])
 
     Mu_eff_index = index_t + index_s
-    print("Mu_eff_index=")
+    print("\nMu_eff_index=")
     print(Mu_eff_index)
     Mu_eff = Mu[:, Mu_eff_index, :][:, :, Mu_eff_index]
 
