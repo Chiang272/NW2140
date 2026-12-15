@@ -243,6 +243,7 @@ class PYSCF_ADC:
 
 
         self.soc.lower()
+        self.mol.max_memory = self.max_memory_soc
         if self.soc == "all":
             self.log.info("Calculate all possible soc approach")
 
@@ -381,7 +382,7 @@ class PYSCF_ADC:
 
             # Include reference state 
             if self.add_ref_ee is True:            
-                ss_ref =  sradc_prism.adc.get_ref_spin_square() # ss_ref is S(S+1), s_ref = 2S+1
+                ss_ref =  self.adc.get_ref_spin_square() # ss_ref is S(S+1), s_ref = 2S+1
                 S_old_ref = (-1 + ( 1 + 4*ss_ref)**(1/2) ) /2
                 S_old_total = np.insert(S_old_total, 0, S_old_ref)
 
@@ -687,17 +688,6 @@ class PYSCF_ADC:
         print("\nSave E_ref, rdm_aabb_ref, S_ref, ms_ref... as csv file...")
         input_file = os.path.splitext(os.path.basename(sys.argv[0]))[0]
         print("file name:"+input_file+ ".h5\n")
-        #with open(input_file+".pkl", "wb") as f:
-        #    pickle.dump({
-        #    "t2":           adc.t2,
-        #    "t1":           adc.t1,
-        #    "e_corr":       adc.e_corr,
-        #    "scf_energy":   adc.scf_energy,
-        #    "E" :E,
-        #    "U" :U,
-        #    "P" :P,
-        #    "X" :X
-        #     }, f)
 
         with h5py.File(input_file + ".h5", "w") as f:
             f.create_dataset("E_ref", data=E_ref)
@@ -790,51 +780,6 @@ class PYSCF_ADC:
 
         self.log.info("----------------------------------------------------------------------------------------------------------------")
 
-    def kernel_ms0(self):
-        self.log.info("This is computed by kernel_ms0")
-        self.log.info("Collect necessary information for SOC")
-        if self.add_ref_ee is True:
-            self.log.info("employ make_rdm1s_ee")
-            self.make_rdm1s_ee()
-        else:
-            self.log.info("employ make_rdm1s_general")
-            self.make_rdm1s_general()
-
-        self.rotate_rdm1s_to_ms()
-
-        #Test for single triplet:
-        #self.flip_rdm()
-
-        exit()
-
-        E_ref, rdm_aabb_ref, S_ref,  ms_ref = self.get_sf_ref()
-        self.log.info(" ")
-
-        self.soc.lower()
-        if self.soc == "all":
-            self.log.info("Calculate all possible soc approach")
-
-            en_soc_bp,  G_sq_en_bp = self.compute_soc(E_ref, rdm_aabb_ref, S_ref,  ms_ref, "bp")
-            en_soc_dkh1,  G_sq_en_dkh1 = self.compute_soc(E_ref, rdm_aabb_ref, S_ref,  ms_ref, "dkh1")
-            
-            self.e_tot = []
-            self.e_tot.append(en_soc_bp)
-            self.e_tot.append(en_soc_dkh1)
-
-            self.properties["g-factors"] = []
-            self.properties["g-factors"].append(G_sq_en_bp)
-            self.properties["g-factors"].append(G_sq_en_dkh1)
-
-            
-
-        else:
-            en_soc,  G_sq_en = self.compute_soc(E_ref, rdm_aabb_ref, S_ref,  ms_ref, self.soc)
-            self.e_tot = en_soc
-            self.properties["g-factors"] = G_sq_en
-
-        self.log.info("This is computed by kernel_ms0")
-        
-        return self.e_tot, self.properties
 
 
 

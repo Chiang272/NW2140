@@ -1,0 +1,31 @@
+#!/usr/bin/bash
+#SBATCH --job-name=run_test
+#SBATCH --time=1:00:00
+#SBATCH --account=PAS1963
+
+
+
+
+# run to following to ensure local environment does not effect the batch job in unexpected ways
+
+source deactivate # deactivate copy of local python environment if job submitted from within environment
+module reset      # reset any loaded modules
+
+module load miniconda3/24.1.2-py310 # load python
+export PYTHONNOUSERSITE=True  #to avoid local python packages
+
+source activate local  # activate conda environment 
+
+
+
+# Rest of script below
+
+file_name=run_tests
+INPUT_FILE=run_tests.py
+OUTPUT_FILE=run_tests_siadc_new.out
+
+
+export PYSCF_TMPDIR=$TMPDIR
+mv ${OUTPUT_FILE}  ${OUTPUT_FILE}_old
+python ${INPUT_FILE} > ${OUTPUT_FILE} 
+
