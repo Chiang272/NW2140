@@ -108,6 +108,7 @@ class PYSCF_ADC:
         self.max_memory_soc = mf.mol.max_memory
         from pyscf.x2c import x2c
         self.xmol, self.contr_coeff = x2c.X2C(self.mol).get_xmol()
+        self.X2C = x2c.X2C
 
         #ADC information
         self.adc = adc
